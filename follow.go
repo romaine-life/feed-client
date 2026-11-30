@@ -124,7 +124,7 @@ func Follow(ctx context.Context, now func() time.Time, retryMost time.Duration, 
 }
 
 // IsRelease says an activity message is Forgejo announcing a release of the repo named
-// (its name alone, without the owner: nelsong6/ntfy k8s/templates/forgejo.yml writes the
+// (its name alone, without the owner: nelsong6/ntfy k8s/templates/forgejo.yaml writes the
 // subject "<repo name> <tag>"). Forgejo reports most release changes as "updated", so any
 // release event but a deletion counts; the receiver reads which release is newest from
 // Forgejo itself.
