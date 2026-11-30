@@ -15,11 +15,11 @@ It was at-home-tools' `feed` package until shared packages got repositories of t
 ## Using it
 
 ```text
-require github.com/romaine-life/feed-client v0.1.0
+require forgejo.romaine.life/romaine-life/feed-client v0.1.0
 ```
 
 ```go
-import feed "github.com/romaine-life/feed-client"
+import feed "forgejo.romaine.life/romaine-life/feed-client"
 ```
 
 ## Testing
