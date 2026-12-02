@@ -78,8 +78,10 @@ var Subjects = map[string]string{
 	"disk":            "disk",
 	"audit-policy":    "audit policy",
 	"event-log":       "event log",
-	"machine":         "",
-	"dispatch":        "",
+	// at-update's app execution aliases, which run an app's programs off PATH (AU-7).
+	"app-aliases": "app aliases",
+	"machine":     "",
+	"dispatch":    "",
 }
 
 // Valid reports why an event cannot be read under this schema.
