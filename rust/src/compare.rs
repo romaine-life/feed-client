@@ -4,9 +4,17 @@
 //! how many it compared and every difference. With no `CMP_DIR` it returns at once, so
 //! `cargo test` passes over it. README.md, Testing, says how to run it.
 
+use std::cell::Cell;
+
 use serde_json::Value;
 
 use crate::*;
+
+thread_local! {
+    /// Nanoseconds the outbox's clock is moved by on this thread: the comparison sets it
+    /// so a case reads the time the Go run read (compare_outbox.rs).
+    pub(crate) static CLOCK_SHIFT: Cell<i64> = const { Cell::new(0) };
+}
 
 #[test]
 fn every_answer_is_gos() {

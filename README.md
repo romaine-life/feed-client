@@ -28,14 +28,30 @@ The crate in `rust/` (library name `feed`) takes the Go package over a part at a
 part compared with the Go before it lands
 ([ATT-90](https://openproject.home.romaine.life/wp/ATT-90),
 [ATT-52](https://openproject.home.romaine.life/wp/ATT-52)); the Go package stays until its last
-Go user has converted. Its first part is the dispatch: `Event` and `Subject` (read and written
-through [gojson](https://forgejo.romaine.life/romaine-life/gojson) as Go does, optional fields
-left out when empty), `Event::canonical`, `valid`, `sentence`, `badge`, `vocabulary`,
-`is_release`, `ACTIONS`, `SUBJECTS`, `SCHEMA`, `KEEP_DAYS`. The outbox (`Enqueue`, `Flush`,
-`Publish`) and the follower (`Stream`, `Follow`) come next.
+Go user has converted. It holds all of it:
+
+- The dispatch: `Event` and `Subject` (read and written through
+  [gojson](https://forgejo.romaine.life/romaine-life/gojson) as Go does, optional fields left out
+  when empty), `Event::canonical`, `valid`, `sentence`, `badge`, `vocabulary`, `is_release`,
+  `ACTIONS`, `SUBJECTS`, `SCHEMA`, `KEEP_DAYS`.
+- The outbox: `Config`, `enqueue`, `flush`, `publish`, `MAX_EVENTS`, sending through
+  [netclient](https://forgejo.romaine.life/romaine-life/netclient) (`Config::http`, or its
+  shared client), every failure worded as the Go's (`Error`), file failures as Go's `os`
+  package words them (netfs's public errors). Its lock covers the Go package's, so a Go and a
+  Rust producer can share one outbox.
+- The follower: `Stream` (its callbacks run on the reading thread) and `follow`, with
+  `Message`. `flush`, `publish`, `Stream::read` and `follow` take a `Cancel` (netclient's,
+  re-exported) where the Go takes a context; `follow`'s clock gives a
+  [gotime](https://forgejo.romaine.life/romaine-life/gotime) `Time`.
 
 ```toml
 feed-client = { git = "https://forgejo.romaine.life/romaine-life/feed-client", tag = "<the latest release tag>" }
+```
+
+```rust
+let c = feed::Config { dir: outbox_dir, url: "https://ntfy.home.romaine.life".into(),
+    topic: "activity".into(), token_file, http: None };
+feed::publish(&feed::Cancel::new(), &c, &[event])?;
 ```
 
 ## Testing
@@ -50,6 +66,30 @@ TestCompare .` writes generated dispatches and Go's answers there, and `cargo te
 1,340 valid ones' sentences, 5,000 badges, 5,000 messages through `IsRelease`, the
 vocabulary), with terminal escapes, Unicode spaces, non-ASCII actions and broken JSON among
 them; every answer Go's.
+
+The same run's `TestCompareOutbox` and `TestCompareStream` (compare_outbox_test.go) run the
+outbox and the stream against a raw TCP server that answers with scripted bytes, recording
+what each side sent, said and left in its outbox; `cargo test compare` replays them against the
+same bytes (rust/src/compare_outbox.rs), and `go_and_rust_share_one_outbox` runs a Go producer
+(`TestComparePeer`) and a Rust one on one outbox at once. On 2026-12-03: 480 outbox cases, 1,027
+steps (the Go tests' situations; ages around every change of the waiting message's wording; the
+30-day memory's edge; missing, empty, folder and odd-byte tokens and outboxes; 21 kinds of
+answer, redirects, truncated and chunked bodies; retries; a canceled flush; 400 generated
+sequences of enqueue, flush and publish) and 535 stream cases (the Go tests' streams, statuses,
+silence before and during a line, a cancel, lines of 512 KiB and around it, CR and CRLF ends,
+four framings with gzip, 500 generated streams), every answer Go's but these, all netclient's
+(`known` in compare_outbox.rs counts them):
+
+- a token byte outside ASCII: Go sends it, netclient refuses to build the request;
+- a connection closed after a 1xx answer: Go says `net/http: HTTP/1.x transport connection
+  broken: unexpected EOF`, netclient `EOF`;
+- a malformed status line, a malformed chunk, and a URL with no scheme are worded as hyper and
+  the url crate word them;
+- after a POST is redirected into a GET, a second redirect gives the GET the POST's
+  Content-Type again, which Go drops.
+
+The shared outbox held all 300 dispatches of the two producers once each, the producers
+taking turns about 300 times.
 
 ## Shipping
 
