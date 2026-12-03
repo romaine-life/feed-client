@@ -14,6 +14,8 @@ name = "feed"
 # A dispatch read and written as Go's encoding/json does, its ID from that JSON.
 gojson = { git = "https://forgejo.romaine.life/romaine-life/gojson", tag = "v0.1.0" }
 serde = { version = "1.0.229", features = ["derive"] }
+# Go's %q in an error, and strings.ToUpper in a badge.
+gostrings = { git = "https://forgejo.romaine.life/romaine-life/gostrings", tag = "v0.1.0" }
 # The outbox's time, and a silent stream's limit worded as Go's Duration.
 gotime = { git = "https://forgejo.romaine.life/romaine-life/gotime", tag = "v0.1.1" }
 # The outbox sends with it, as the Go's sends with the Go netclient.
@@ -21,8 +23,6 @@ netclient = { git = "https://forgejo.romaine.life/romaine-life/netclient", tag =
 # File errors worded as Go's os package words them, and Go's path/filepath rules.
 netfs = { git = "https://forgejo.romaine.life/romaine-life/netfs", tag = "v0.1.5" }
 sha2 = "0.10.9"
-# Go's %q prints what Unicode calls printable as it is.
-unicode-general-category = "1.1.0"
 
 # Go's os.Rename on Windows: MoveFileEx, replacing the file.
 [target.'cfg(windows)'.dependencies]

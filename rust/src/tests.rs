@@ -1,8 +1,9 @@
 //! The Go package's tests of this part (schema_test.go), carried over, and the helpers'
 //! answers as Go gave them.
 
-use crate::gostr::{quote, to_upper};
 use crate::*;
+use gostrings::strconv::quote;
+use gostrings::strings::to_upper;
 
 // at-update reports its app execution aliases (AU-7) as registered and removed; an event
 // the schema refused failed every PC's run (SHOWS-32).

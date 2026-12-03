@@ -6,7 +6,8 @@ use std::sync::LazyLock;
 
 use sha2::{Digest, Sha256};
 
-use crate::gostr::{quote, to_upper};
+use gostrings::strconv::quote;
+use gostrings::strings::to_upper;
 
 /// How long a dispatch is kept: ntfy's cache, the outbox's memory of what it sent, and
 /// the Switchyard's archive.

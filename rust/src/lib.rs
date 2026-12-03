@@ -6,7 +6,6 @@
 //! ATT-52); the Go package beside it stays until its last Go user has converted.
 
 mod event;
-mod gostr;
 mod outbox;
 mod stream;
 
