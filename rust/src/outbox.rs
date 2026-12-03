@@ -5,11 +5,10 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::fs;
 use std::io::{self, Read, Write};
 
+use gopath as filepath;
 use netclient::Cancel;
-use netfs::filepath;
 
 use crate::event::{Event, KEEP_DAYS};
 
@@ -52,7 +51,7 @@ impl std::error::Error for Error {}
 
 impl From<io::Error> for Error {
     fn from(err: io::Error) -> Error {
-        Error(netfs::error_text(&err))
+        Error(goos::text(&err))
     }
 }
 
@@ -91,7 +90,7 @@ fn read_outbox(c: &Config) -> Result<Pending, Error> {
         queue: None,
         seen: Some(BTreeMap::new()),
     };
-    let b = match read_file(&outbox_path(c)) {
+    let b = match goos::read_file(&outbox_path(c)) {
         Ok(b) => b,
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(s),
         Err(err) => return Err(err.into()),
@@ -172,8 +171,8 @@ struct Publication<'a> {
 }
 
 fn send(cancel: &Cancel, c: &Config, s: &mut Pending) -> Result<(), Error> {
-    let token = read_file(&c.token_file)
-        .map_err(|err| Error(format!("activity sign-in: {}", netfs::error_text(&err))))?;
+    let token = goos::read_file(&c.token_file)
+        .map_err(|err| Error(format!("activity sign-in: {}", goos::text(&err))))?;
     let token = go_trim_space(&token);
     if token.is_empty() {
         return Err(Error::new("activity sign-in is missing"));
@@ -209,7 +208,7 @@ fn send(cancel: &Cancel, c: &Config, s: &mut Pending) -> Result<(), Error> {
         if !(200..300).contains(&status) {
             return Err(Error(format!("ntfy answered {status_line}")));
         }
-        read.map_err(|e| Error(netfs::error_text(&e)))?;
+        read.map_err(|e| Error(goos::text(&e)))?;
         if let Some(queue) = &mut s.queue {
             queue.remove(0);
         }
@@ -297,205 +296,20 @@ pub fn publish(cancel: &Cancel, c: &Config, events: &[Event]) -> Result<(), Erro
         (Err(a), Err(b)) => Err(Error(format!("{a}\n{b}"))),
     }
 }
-
-/// Opens a file as Go's `os.OpenFile` does on Windows: shared for reading and writing,
-/// not for deleting.
-fn options() -> fs::OpenOptions {
-    #[allow(unused_mut)]
-    let mut o = fs::OpenOptions::new();
-    #[cfg(windows)]
-    std::os::windows::fs::OpenOptionsExt::share_mode(&mut o, 1 | 2); // FILE_SHARE_READ | FILE_SHARE_WRITE
-    o
-}
-
-/// Go's `os.ReadFile`: a folder opens, and fails at its first read, as Go's does.
-fn read_file(name: &str) -> io::Result<Vec<u8>> {
-    if name.contains('\0') {
-        return Err(netfs::path_error("open", name, invalid_argument()));
-    }
-    let mut f = match options().read(true).open(name) {
-        Ok(f) => f,
-        Err(err) => {
-            if cfg!(windows) && fs::metadata(name).is_ok_and(|m| m.is_dir()) {
-                return Err(netfs::path_error("read", name, incorrect_function()));
-            }
-            return Err(netfs::path_error("open", name, err));
-        }
-    };
-    let mut b = Vec::new();
-    f.read_to_end(&mut b)
-        .map_err(|err| netfs::path_error("read", name, err))?;
-    Ok(b)
-}
-
-/// ERROR_INVALID_FUNCTION on Windows, what reading a folder gives Go; EISDIR elsewhere.
-fn incorrect_function() -> io::Error {
-    io::Error::from_raw_os_error(if cfg!(windows) { 1 } else { 21 })
-}
-
-/// Go's `syscall.EINVAL`, its answer to a name holding a NUL.
-fn invalid_argument() -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, GoText("invalid argument"))
-}
-
-/// An error Go words itself, in its words.
-#[derive(Debug)]
-struct GoText(&'static str);
-
-impl fmt::Display for GoText {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.0)
-    }
-}
-
-impl std::error::Error for GoText {}
-
-/// Go's `os.OpenFile(name, O_CREATE|O_RDWR|flags, 0600)`; `exclusive` is `O_EXCL`.
-fn open_rw(name: &str, exclusive: bool) -> io::Result<fs::File> {
-    if name.contains('\0') {
-        return Err(netfs::path_error("open", name, invalid_argument()));
-    }
-    let mut o = options();
-    o.read(true).write(true);
-    if exclusive {
-        o.create_new(true);
-    } else {
-        o.create(true);
-    }
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
-    o.open(name).map_err(|err| {
-        if cfg!(windows)
-            && err.kind() != io::ErrorKind::AlreadyExists
-            && fs::metadata(name).is_ok_and(|m| m.is_dir())
-        {
-            // Go's Windows open refuses a folder opened for writing with EISDIR.
-            return netfs::path_error(
-                "open",
-                name,
-                io::Error::new(io::ErrorKind::IsADirectory, GoText("is a directory")),
-            );
-        }
-        netfs::path_error("open", name, err)
-    })
-}
-
-/// The outbox's lock, held until dropped: an exclusive lock on `outbox.lock`, which the
-/// Go package's lock (its first byte) and this one (the whole file) both cover, so a Go
-/// and a Rust producer on one outbox wait for each other.
-pub(crate) struct Lock(#[allow(dead_code)] fs::File);
-
-pub(crate) fn lock_outbox(dir: &str) -> Result<Lock, Error> {
-    let f = open_rw(&filepath::join(&[dir, "outbox.lock"]), false)?;
-    // Go returns the lock call's own error, a bare system error.
-    f.lock().map_err(|err| Error(netfs::os_text(&err)))?;
-    Ok(Lock(f))
-}
-
-/// Go's `os.CreateTemp(dir, ".activity-*")`: a new file named with a random number.
-fn create_temp(dir: &str) -> io::Result<(fs::File, String)> {
-    let prefix = match dir.as_bytes().last() {
-        Some(b'/') => format!("{dir}.activity-"),
-        Some(b'\\') if cfg!(windows) => format!("{dir}.activity-"),
-        _ => format!("{dir}{}.activity-", std::path::MAIN_SEPARATOR),
-    };
-    let prefix = if dir.is_empty() {
-        format!(
-            "{}{}.activity-",
-            std::env::temp_dir().display(),
-            std::path::MAIN_SEPARATOR
-        )
-    } else {
-        prefix
-    };
-    for _ in 0..10000 {
-        let name = format!("{prefix}{}", random_u32());
-        match open_rw(&name, true) {
-            Err(err) if err.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(err) => return Err(err),
-            Ok(f) => return Ok((f, name)),
-        }
-    }
-    Err(netfs::path_error(
-        "createtemp",
-        &format!("{prefix}*"),
-        io::Error::new(io::ErrorKind::AlreadyExists, GoText("file already exists")),
-    ))
-}
-
-fn random_u32() -> u32 {
-    use std::hash::{BuildHasher, Hasher};
-    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-    h.write_u128(
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos()),
-    );
-    h.finish() as u32
+/// The outbox's lock, held until dropped: goos's exclusive lock on `outbox.lock`, the one
+/// the Go package takes, so a Go and a Rust producer on one outbox wait for each other.
+pub(crate) fn lock_outbox(dir: &str) -> Result<goos::Lock, Error> {
+    goos::lock_file(&filepath::join(&[dir, "outbox.lock"])).map_err(Error::from)
 }
 
 /// Writes `b` to a new file beside `path` and renames it over `path`, so a reader sees the
 /// old outbox or the new one, never part of one.
 fn write_atomic(path: &str, b: &[u8]) -> io::Result<()> {
-    let (mut f, name) = create_temp(&filepath::dir(path))?;
-    let written = f
-        .write_all(b)
-        .map_err(|err| netfs::path_error("write", &name, err))
-        .and_then(|()| {
-            f.sync_all()
-                .map_err(|err| netfs::path_error("sync", &name, err))
-        });
+    let mut f = goos::create_temp(&filepath::dir(path), ".activity-*")?;
+    let name = f.name().to_string();
+    let written = f.write_all(b).and_then(|()| f.sync());
     drop(f);
-    let result = written.and_then(|()| rename(&name, path));
-    let _ = fs::remove_file(&name);
+    let result = written.and_then(|()| goos::rename(&name, path));
+    let _ = std::fs::remove_file(&name);
     result
 }
-
-/// Go's `os.Rename`: replaces `new` (on Windows, `MoveFileEx` with
-/// `MOVEFILE_REPLACE_EXISTING`), failing as Go's `*os.LinkError` reads.
-fn rename(old: &str, new: &str) -> io::Result<()> {
-    #[cfg(windows)]
-    let result = {
-        use windows_sys::Win32::Storage::FileSystem::{MOVEFILE_REPLACE_EXISTING, MoveFileExW};
-        let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
-        let (from, to) = (wide(&long_path(old)), wide(&long_path(new)));
-        // SAFETY: both names are NUL-terminated UTF-16 that outlive the call.
-        if unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), MOVEFILE_REPLACE_EXISTING) } != 0 {
-            Ok(())
-        } else {
-            Err(io::Error::last_os_error())
-        }
-    };
-    #[cfg(not(windows))]
-    let result = fs::rename(old, new);
-    result.map_err(|err| {
-        io::Error::new(
-            err.kind(),
-            GoLinkError(format!("rename {old} {new}: {}", netfs::os_text(&err))),
-        )
-    })
-}
-
-/// Go's `fixLongPath` for a rename: an absolute drive path too long for the old Windows
-/// calls is given the `\\?\` prefix, cleaned, as Go gives it.
-#[cfg(windows)]
-fn long_path(path: &str) -> String {
-    const MAX: usize = 248;
-    let b = path.as_bytes();
-    let drive_abs = b.len() >= 3 && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/');
-    if b.len() < MAX || !drive_abs {
-        return path.to_string();
-    }
-    format!(r"\\?\{}", filepath::clean(path))
-}
-
-#[derive(Debug)]
-struct GoLinkError(String);
-
-impl fmt::Display for GoLinkError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for GoLinkError {}

@@ -19,14 +19,12 @@ gostrings = { git = "https://forgejo.romaine.life/romaine-life/gostrings", tag =
 # The outbox's time, and a silent stream's limit worded as Go's Duration.
 gotime = { git = "https://forgejo.romaine.life/romaine-life/gotime", tag = "v0.1.1" }
 # The outbox sends with it, as the Go's sends with the Go netclient.
-netclient = { git = "https://forgejo.romaine.life/romaine-life/netclient", tag = "v0.1.4" }
-# File errors worded as Go's os package words them, and Go's path/filepath rules.
-netfs = { git = "https://forgejo.romaine.life/romaine-life/netfs", tag = "v0.1.5" }
+netclient = { git = "https://forgejo.romaine.life/romaine-life/netclient", tag = "v0.1.5" }
+# The outbox's file calls (CreateTemp, Rename, ReadFile, the lock) and their errors, as Go's os package makes them.
+goos = { git = "https://forgejo.romaine.life/romaine-life/goos", tag = "v0.1.0" }
+# Go's path/filepath: the outbox's and its lock's paths.
+gopath = { git = "https://forgejo.romaine.life/romaine-life/gopath", tag = "v0.1.0" }
 sha2 = "0.10.9"
-
-# Go's os.Rename on Windows: MoveFileEx, replacing the file.
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
 # The comparison with Go reads the cases Go wrote (compare.rs).

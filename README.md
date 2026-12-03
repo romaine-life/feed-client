@@ -37,7 +37,7 @@ Go user has converted. It holds all of it:
 - The outbox: `Config`, `enqueue`, `flush`, `publish`, `MAX_EVENTS`, sending through
   [netclient](https://forgejo.romaine.life/romaine-life/netclient) (`Config::http`, or its
   shared client), every failure worded as the Go's (`Error`), file failures as Go's `os`
-  package words them (netfs's public errors). Its lock covers the Go package's, so a Go and a
+  package words them, and its file calls Go's own ([goos](https://forgejo.romaine.life/romaine-life/goos)). Its lock is the Go package's, so a Go and a
   Rust producer can share one outbox.
 - The follower: `Stream` (its callbacks run on the reading thread) and `follow`, with
   `Message`. `flush`, `publish`, `Stream::read` and `follow` take a `Cancel` (netclient's,
@@ -77,16 +77,16 @@ steps (the Go tests' situations; ages around every change of the waiting message
 answer, redirects, truncated and chunked bodies; retries; a canceled flush; 400 generated
 sequences of enqueue, flush and publish) and 535 stream cases (the Go tests' streams, statuses,
 silence before and during a line, a cancel, lines of 512 KiB and around it, CR and CRLF ends,
-four framings with gzip, 500 generated streams), every answer Go's but these, all netclient's
-(`known` in compare_outbox.rs counts them):
+four framings with gzip, 500 generated streams), every answer Go's but these, all of them
+netclient's wording or its taking header values as text (`known` in compare_outbox.rs counts
+them; on netclient v0.1.5, which sends a byte outside ASCII and drops a redirected body's
+headers as Go does):
 
-- a token byte outside ASCII: Go sends it, netclient refuses to build the request;
+- a token file holding a byte that isn't UTF-8: Go sends the byte, the crate sends U+FFFD;
 - a connection closed after a 1xx answer: Go says `net/http: HTTP/1.x transport connection
   broken: unexpected EOF`, netclient `EOF`;
 - a malformed status line, a malformed chunk, and a URL with no scheme are worded as hyper and
-  the url crate word them;
-- after a POST is redirected into a GET, a second redirect gives the GET the POST's
-  Content-Type again, which Go drops.
+  the url crate word them.
 
 The shared outbox held all 300 dispatches of the two producers once each, the producers
 taking turns about 300 times.

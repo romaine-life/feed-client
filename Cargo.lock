@@ -159,15 +159,15 @@ name = "feed-client"
 version = "0.1.0"
 dependencies = [
  "gojson",
+ "goos",
+ "gopath",
  "gostrings",
  "gotime",
  "netclient",
- "netfs",
  "serde",
  "serde_json",
  "sha2",
  "tempfile",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -330,6 +330,25 @@ dependencies = [
  "base64",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "goos"
+version = "0.1.0"
+source = "git+https://forgejo.romaine.life/romaine-life/goos?tag=v0.1.0#e51bd793f94427a701fec87fbb43b2694e4e63f0"
+dependencies = [
+ "gopath",
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "gopath"
+version = "0.1.0"
+source = "git+https://forgejo.romaine.life/romaine-life/gopath?tag=v0.1.0#6db20a40edd72a476ed33911117ca7d35f82a356"
+dependencies = [
+ "gostrings",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -647,7 +666,7 @@ dependencies = [
 [[package]]
 name = "netclient"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/romaine-life/netclient?tag=v0.1.4#840b9808a37f4865a0b944c67582b3552a487e6c"
+source = "git+https://forgejo.romaine.life/romaine-life/netclient?tag=v0.1.5#d480db21f889a475b70fc6461206f764710906b7"
 dependencies = [
  "bytes",
  "fastrand",
@@ -663,15 +682,6 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "url",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "netfs"
-version = "0.1.0"
-source = "git+https://forgejo.romaine.life/romaine-life/netfs?tag=v0.1.5#7c7fb5ba0796cac8583ace59015b2dbe7c125cfa"
-dependencies = [
- "netclient",
  "windows-sys 0.61.2",
 ]
 

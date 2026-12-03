@@ -56,18 +56,15 @@ fn normalize(s: &str, dir: &str, addr: &str) -> String {
     out + rest
 }
 
-/// The differences that are netclient's, not this crate's: netclient words these failures
-/// differently from Go's `net/http`, and builds no request whose header holds a byte
-/// outside ASCII, which Go sends as it is. Each is named in README.md, Testing.
+/// The differences that are netclient's wording, not this crate's: netclient words these
+/// failures as hyper and the url crate do where Go's `net/http` has its own words (left as
+/// they are, ATT-52). Each is named in README.md, Testing.
 fn known(go: &str, rust: &str) -> Option<&'static str> {
     let same_start = |g: &str, r: &str| {
         go.strip_suffix(g)
             .zip(rust.strip_suffix(r))
             .is_some_and(|(a, b)| a == b)
     };
-    if rust.contains("net/http: invalid request: failed to parse header value") {
-        return Some("netclient refuses a header value outside ASCII; Go sends its bytes");
-    }
     if same_start(
         "net/http: HTTP/1.x transport connection broken: unexpected EOF",
         "EOF",
@@ -89,22 +86,13 @@ fn known(go: &str, rust: &str) -> Option<&'static str> {
     None
 }
 
-/// The difference in what was sent that is netclient's: after a POST is redirected into a
-/// GET, a second redirect gives the GET the POST's Content-Type again, which Go drops.
+/// The difference in what was sent: a token byte that isn't UTF-8 goes as U+FFFD, since
+/// netclient takes a header value as text, where Go sends the byte. The requests read the
+/// same once each is read as UTF-8 with such bytes replaced.
 fn known_requests(go: &[String], rust: &[String]) -> Option<&'static str> {
-    let dropped: Vec<String> = rust
-        .iter()
-        .map(|r| {
-            let b = unhex(r);
-            if b.starts_with(b"GET ") {
-                hex(&replace(&b, b"content-type: application/json\n", b""))
-            } else {
-                r.clone()
-            }
-        })
-        .collect();
-    (dropped == go).then_some(
-        "netclient gives a redirected POST's Content-Type to the GET a second redirect makes",
+    let lossy = |r: &String| String::from_utf8_lossy(&unhex(r)).into_owned();
+    (go.len() == rust.len() && go.iter().map(lossy).eq(rust.iter().map(lossy))).then_some(
+        "a token byte that isn't UTF-8 is sent as U+FFFD: netclient takes header values as text",
     )
 }
 
@@ -251,7 +239,6 @@ fn outbox_answers_are_gos() {
             steps += 1;
             let mut diff = Vec::new();
             let why = known(want["err"].as_str().unwrap_or(""), &err);
-            let refused = why.is_some_and(|w| w.starts_with("netclient refuses"));
             if let Some(why) = why {
                 *known_counts.entry(why).or_default() += 1;
             } else if err != want["err"].as_str().unwrap_or("") {
@@ -260,7 +247,7 @@ fn outbox_answers_are_gos() {
                     want["err"].as_str().unwrap_or("")
                 ));
             }
-            if !refused && outbox != want["outbox"].as_str().unwrap() {
+            if outbox != want["outbox"].as_str().unwrap() {
                 diff.push(format!(
                     "  outbox go:   {:?}\n  outbox rust: {:?}",
                     shown(want["outbox"].as_str().unwrap()),
@@ -271,7 +258,7 @@ fn outbox_answers_are_gos() {
             let redirected = known_requests(&want_requests, &requests);
             if let (Some(why), false) = (redirected, requests == want_requests) {
                 *known_counts.entry(why).or_default() += 1;
-            } else if !refused && requests != want_requests {
+            } else if requests != want_requests {
                 diff.push(format!(
                     "  requests go:   {:?}\n  requests rust: {:?}",
                     want_requests.iter().map(|r| shown(r)).collect::<Vec<_>>(),
@@ -358,7 +345,6 @@ fn stream_answers_are_gos() {
             .collect();
         let mut diff = Vec::new();
         let why = known(case["err"].as_str().unwrap(), &err);
-        let refused = why.is_some_and(|w| w.starts_with("netclient refuses"));
         if let Some(why) = why {
             *known_counts.entry(why).or_default() += 1;
         } else if err != case["err"].as_str().unwrap() {
@@ -368,14 +354,14 @@ fn stream_answers_are_gos() {
             ));
         }
         let heard = heard.into_inner();
-        if !refused && heard != strings(&case["heard"]) {
+        if heard != strings(&case["heard"]) {
             diff.push(format!(
                 "  heard go:   {:?}\n  heard rust: {heard:?}",
                 strings(&case["heard"])
             ));
         }
         let want_requests = strings(&case["requests"]);
-        if !refused && requests != want_requests {
+        if requests != want_requests {
             diff.push(format!(
                 "  requests go:   {:?}\n  requests rust: {:?}",
                 want_requests.iter().map(|r| shown(r)).collect::<Vec<_>>(),
