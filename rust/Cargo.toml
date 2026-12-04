@@ -15,15 +15,15 @@ name = "feed"
 gojson = { git = "https://forgejo.romaine.life/romaine-life/gojson", tag = "v0.1.0" }
 serde = { version = "1.0.229", features = ["derive"] }
 # Go's %q in an error, and strings.ToUpper in a badge.
-gostrings = { git = "https://forgejo.romaine.life/romaine-life/gostrings", tag = "v0.1.0" }
+gostrings = { git = "https://forgejo.romaine.life/romaine-life/gostrings", tag = "v0.1.4" }
 # The outbox's time, and a silent stream's limit worded as Go's Duration.
-gotime = { git = "https://forgejo.romaine.life/romaine-life/gotime", tag = "v0.1.1" }
+gotime = { git = "https://forgejo.romaine.life/romaine-life/gotime", tag = "v0.1.4" }
 # The outbox sends with it, as the Go's sends with the Go netclient.
-netclient = { git = "https://forgejo.romaine.life/romaine-life/netclient", tag = "v0.1.5" }
+netclient = { git = "https://forgejo.romaine.life/romaine-life/netclient", tag = "v0.1.7" }
 # The outbox's file calls (CreateTemp, Rename, ReadFile, the lock) and their errors, as Go's os package makes them.
-goos = { git = "https://forgejo.romaine.life/romaine-life/goos", tag = "v0.1.0" }
+goos = { git = "https://forgejo.romaine.life/romaine-life/goos", tag = "v0.1.6" }
 # Go's path/filepath: the outbox's and its lock's paths.
-gopath = { git = "https://forgejo.romaine.life/romaine-life/gopath", tag = "v0.1.0" }
+gopath = { git = "https://forgejo.romaine.life/romaine-life/gopath", tag = "v0.1.3" }
 sha2 = "0.10.9"
 
 [dev-dependencies]
