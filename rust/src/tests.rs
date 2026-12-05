@@ -26,6 +26,31 @@ fn at_update_alias_events_are_valid() {
     }
 }
 
+// at-update reports the world's move (ATT-55): the world moved onto a new build, its
+// environment pushed, and each role the move restarted.
+#[test]
+fn world_events_are_valid() {
+    for (action, typ, name, want) in [
+        ("moved", "world", "at", "world at"),
+        ("updated", "world", "at", "world at"),
+        ("restarted", "role", "tuner", "role tuner"),
+    ] {
+        let e = Event {
+            schema: SCHEMA.into(),
+            source: "at-update".into(),
+            action: action.into(),
+            subject: Subject {
+                r#type: typ.into(),
+                name: name.into(),
+            },
+            ..Event::default()
+        };
+        e.valid()
+            .unwrap_or_else(|err| panic!("{action} {typ}: {err}"));
+        assert_eq!(e.subject_text(), want);
+    }
+}
+
 // What Go 1.26 answered for the same text.
 #[test]
 fn upper_and_quote_are_gos() {
