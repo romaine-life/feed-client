@@ -15,3 +15,21 @@ func TestAtUpdateAliasEventsAreValid(t *testing.T) {
 		}
 	}
 }
+
+// at-update reports the world's move (ATT-55): the world moved onto a new build, its
+// environment pushed, and each role the move restarted.
+func TestWorldEventsAreValid(t *testing.T) {
+	for _, c := range []struct{ action, typ, name, want string }{
+		{"moved", "world", "at", "world at"},
+		{"updated", "world", "at", "world at"},
+		{"restarted", "role", "tuner", "role tuner"},
+	} {
+		e := Event{Schema: Schema, Source: "at-update", Action: c.action, Subject: Subject{Type: c.typ, Name: c.name}}
+		if err := e.Valid(); err != nil {
+			t.Fatalf("%s %s: %v", c.action, c.typ, err)
+		}
+		if got := e.subject(); got != c.want {
+			t.Fatalf("subject %q, want %q", got, c.want)
+		}
+	}
+}

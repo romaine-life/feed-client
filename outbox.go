@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/netclient"
+	"forgejo.romaine.life/ordos/netclient"
 )
 
 // MaxEvents is the most an outbox holds unsent, and the most the Switchyard keeps.
@@ -26,6 +26,11 @@ type Config struct {
 	// HTTP delivers the outbox; nil is netclient's shared client, which writes its
 	// retries to stderr.
 	HTTP *http.Client
+	// Told tells the world that sends this outbox that a dispatch was newly queued
+	// (OutboxChannel); nil tells none, and the dispatch waits for that world's next send.
+	// Enqueue calls it once the dispatch is durable and the outbox's lock is let go; it
+	// answers nothing, since the write is the acknowledgement.
+	Told func()
 }
 
 type pendingEvents struct {
@@ -59,16 +64,26 @@ func saveOutbox(c Config, s pendingEvents) error {
 }
 
 // Enqueue acknowledges only a durable local write. Producers can then commit
-// their own cursor without confusing a network outage with a lost event.
+// their own cursor without confusing a network outage with a lost event. Once a
+// dispatch is newly queued, c.Told says so, after the lock is let go, so the view
+// that sends it hears at once.
 func Enqueue(c Config, events []Event) error {
+	queued, err := enqueue(c, events)
+	if queued && c.Told != nil {
+		c.Told()
+	}
+	return err
+}
+
+func enqueue(c Config, events []Event) (queued bool, err error) {
 	unlock, err := lockOutbox(c.Dir)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer unlock()
 	s, err := readOutbox(c)
 	if err != nil {
-		return err
+		return false, err
 	}
 	cutoff := time.Now().Add(-KeepDays * 24 * time.Hour).Unix()
 	for id, at := range s.Seen {
@@ -82,12 +97,16 @@ func Enqueue(c Config, events []Event) error {
 			continue
 		}
 		if len(s.Queue) >= MaxEvents {
-			return fmt.Errorf("activity outbox has %d pending events; delivery needs attention", MaxEvents)
+			return false, fmt.Errorf("activity outbox has %d pending events; delivery needs attention", MaxEvents)
 		}
 		s.Queue = append(s.Queue, e)
 		s.Seen[e.ID] = e.Time
+		queued = true
 	}
-	return saveOutbox(c, s)
+	if err := saveOutbox(c, s); err != nil {
+		return false, err
+	}
+	return queued, nil
 }
 
 // sendLimit is the most one Flush sends, so a backlog can't hold up its caller.

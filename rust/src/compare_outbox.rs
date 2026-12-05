@@ -195,6 +195,7 @@ fn outbox_answers_are_gos() {
             topic: "activity".into(),
             token_file: token.to_str().unwrap().to_string(),
             http: Some(netclient::Client::new(options)),
+            told: None,
         };
         // This case's clock reads as the Go run's did from the moment it started.
         let base = case["base"].as_i64().unwrap();

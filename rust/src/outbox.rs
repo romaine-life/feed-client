@@ -29,6 +29,11 @@ pub struct Config {
     /// Delivers the outbox; `None` is netclient's shared client, which writes its retries
     /// to stderr.
     pub http: Option<netclient::Client>,
+    /// Tells the world that sends this outbox that a dispatch was newly queued
+    /// (`OUTBOX_CHANNEL`); `None` tells none, and the dispatch waits for that world's next
+    /// send. `enqueue` calls it once the dispatch is durable and the outbox's lock is let
+    /// go; it answers nothing, since the write is the acknowledgement.
+    pub told: Option<crate::Told>,
 }
 
 /// A failure of the outbox or the stream, worded as the Go package's error is.
@@ -111,8 +116,18 @@ fn save_outbox(c: &Config, s: &Pending) -> Result<(), Error> {
 
 /// Keeps `events` in the outbox, each once: acknowledges only a durable local write, so a
 /// producer can commit its own cursor without confusing a network outage with a lost
-/// event. Go's `Enqueue`.
+/// event. Once a dispatch is newly queued, `c.told` says so, after the lock is let go, so
+/// the view that sends it hears at once. Go's `Enqueue`.
 pub fn enqueue(c: &Config, events: &[Event]) -> Result<(), Error> {
+    let queued = enqueue_locked(c, events)?;
+    if let (true, Some(told)) = (queued, &c.told) {
+        (told.0)();
+    }
+    Ok(())
+}
+
+/// Keeps `events` under the outbox's lock, saying whether any was newly queued.
+fn enqueue_locked(c: &Config, events: &[Event]) -> Result<bool, Error> {
     let _lock = lock_outbox(&c.dir)?;
     let mut s = read_outbox(c)?;
     let cutoff = now()
@@ -120,6 +135,7 @@ pub fn enqueue(c: &Config, events: &[Event]) -> Result<(), Error> {
         .unix_secs();
     let seen = s.seen.get_or_insert_with(BTreeMap::new);
     seen.retain(|_, at| *at >= cutoff);
+    let mut queued = false;
     for e in events {
         let e = e.clone().canonical();
         if seen.contains_key(&e.id) {
@@ -133,8 +149,10 @@ pub fn enqueue(c: &Config, events: &[Event]) -> Result<(), Error> {
         }
         seen.insert(e.id.clone(), e.time);
         queue.push(e);
+        queued = true;
     }
-    save_outbox(c, &s)
+    save_outbox(c, &s)?;
+    Ok(queued)
 }
 
 /// Sends what waits in the outbox, at most 20 a run, removing each only after ntfy

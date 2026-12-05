@@ -1,5 +1,9 @@
 # feed-client
 
+> A library of [ordos](https://forgejo.romaine.life/ordos/ordos): ordos is its first consumer,
+> and what ordos needs decides a change here. Repositories outside ordos use it too, from
+> `forgejo.romaine.life/ordos/feed-client`; what they need comes second.
+
 What a program needs to take part in the estate's ntfy feeds: the `at.activity/v1` dispatch (`Event`,
 its vocabulary and its rules), the durable outbox that publishes dispatches to a topic (`Config`,
 `Publish`), and the follower that reads a topic's live stream and reconnects (`Stream`, `Follow`).
@@ -15,11 +19,11 @@ It was at-home-tools' `feed` package until shared packages got repositories of t
 ## Using it
 
 ```text
-require forgejo.romaine.life/romaine-life/feed-client v0.1.0
+require forgejo.romaine.life/ordos/feed-client v0.1.0
 ```
 
 ```go
-import feed "forgejo.romaine.life/romaine-life/feed-client"
+import feed "forgejo.romaine.life/ordos/feed-client"
 ```
 
 ### Rust
@@ -31,21 +35,21 @@ part compared with the Go before it lands
 Go user has converted. It holds all of it:
 
 - The dispatch: `Event` and `Subject` (read and written through
-  [gojson](https://forgejo.romaine.life/romaine-life/gojson) as Go does, optional fields left out
+  [gojson](https://forgejo.romaine.life/ordos/gojson) as Go does, optional fields left out
   when empty), `Event::canonical`, `valid`, `sentence`, `badge`, `vocabulary`, `is_release`,
   `ACTIONS`, `SUBJECTS`, `SCHEMA`, `KEEP_DAYS`.
 - The outbox: `Config`, `enqueue`, `flush`, `publish`, `MAX_EVENTS`, sending through
-  [netclient](https://forgejo.romaine.life/romaine-life/netclient) (`Config::http`, or its
+  [netclient](https://forgejo.romaine.life/ordos/netclient) (`Config::http`, or its
   shared client), every failure worded as the Go's (`Error`), file failures as Go's `os`
-  package words them, and its file calls Go's own ([goos](https://forgejo.romaine.life/romaine-life/goos)). Its lock is the Go package's, so a Go and a
+  package words them, and its file calls Go's own ([goos](https://forgejo.romaine.life/ordos/goos)). Its lock is the Go package's, so a Go and a
   Rust producer can share one outbox.
 - The follower: `Stream` (its callbacks run on the reading thread) and `follow`, with
   `Message`. `flush`, `publish`, `Stream::read` and `follow` take a `Cancel` (netclient's,
   re-exported) where the Go takes a context; `follow`'s clock gives a
-  [gotime](https://forgejo.romaine.life/romaine-life/gotime) `Time`.
+  [gotime](https://forgejo.romaine.life/ordos/gotime) `Time`.
 
 ```toml
-feed-client = { git = "https://forgejo.romaine.life/romaine-life/feed-client", tag = "<the latest release tag>" }
+feed-client = { git = "https://forgejo.romaine.life/ordos/feed-client", tag = "<the latest release tag>" }
 ```
 
 ```rust

@@ -22,6 +22,7 @@ fn test_config(dir: &tempfile::TempDir) -> Config {
             no_retry: true,
             ..Default::default()
         })),
+        told: None,
     }
 }
 
@@ -344,4 +345,25 @@ fn the_lock_is_exclusive() {
     drop(held);
     rx.recv_timeout(Duration::from_secs(10)).unwrap();
     t.join().unwrap();
+}
+
+// Queueing a dispatch calls the caller's told once it is durable; nothing newly queued
+// calls it not at all (Go's TestEnqueueTellsWhatTheCallerSupplied).
+#[test]
+fn enqueue_tells_what_the_caller_supplied() {
+    let dir = tempfile::tempdir().unwrap();
+    let told = Arc::new(AtomicUsize::new(0));
+    let count = told.clone();
+    let c = Config {
+        told: Some(Told::new(move || {
+            count.fetch_add(1, Ordering::SeqCst);
+        })),
+        ..test_config(&dir)
+    };
+    enqueue(&c, &[example_event("one")]).unwrap();
+    assert_eq!(told.load(Ordering::SeqCst), 1);
+    assert_eq!(queued(&c).len(), 1);
+    enqueue(&c, &[example_event("one")]).unwrap();
+    enqueue(&c, &[]).unwrap();
+    assert_eq!(told.load(Ordering::SeqCst), 1, "told for nothing new");
 }

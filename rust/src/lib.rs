@@ -8,6 +8,7 @@
 mod event;
 mod outbox;
 mod stream;
+mod tell;
 
 #[cfg(test)]
 mod compare;
@@ -26,6 +27,7 @@ pub use event::{
 };
 pub use outbox::{Config, Error, MAX_EVENTS, enqueue, flush, publish};
 pub use stream::{Message, Stream, follow};
+pub use tell::{OUTBOX_CHANNEL, Told};
 
 /// netclient's cancel, which `flush`, `publish`, `Stream::read` and `follow` take as the
 /// Go takes a context.

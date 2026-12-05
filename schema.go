@@ -80,8 +80,12 @@ var Subjects = map[string]string{
 	"event-log":       "event log",
 	// at-update's app execution aliases, which run an app's programs off PATH (AU-7).
 	"app-aliases": "app aliases",
-	"machine":     "",
-	"dispatch":    "",
+	// The world, ordos (ATT-55): at-update pushes his world's environment and moves it
+	// onto a new build, and the move restarts its roles.
+	"world":    "world",
+	"role":     "role",
+	"machine":  "",
+	"dispatch": "",
 }
 
 // Valid reports why an event cannot be read under this schema.

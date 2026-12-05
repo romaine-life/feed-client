@@ -22,7 +22,7 @@ import (
 	"testing"
 	"time"
 
-	"forgejo.romaine.life/romaine-life/netclient"
+	"forgejo.romaine.life/ordos/netclient"
 )
 
 // The outbox and the stream side by side with the Rust crate (rust/src/compare.rs). Both
