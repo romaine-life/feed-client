@@ -74,15 +74,8 @@ impl Pending {
     }
 }
 
-/// The time now; the comparison with Go sets its clock to the Go run's.
+/// The time now.
 pub(crate) fn now() -> gotime::Time {
-    #[cfg(test)]
-    {
-        let shift = crate::compare::CLOCK_SHIFT.with(|s| s.get());
-        if shift != 0 {
-            return gotime::Time::now().add(gotime::Duration(shift));
-        }
-    }
     gotime::Time::now()
 }
 

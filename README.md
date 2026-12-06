@@ -63,37 +63,14 @@ feed::publish(&feed::Cancel::new(), &c, &[event])?;
 `go test ./...`, against `httptest` servers and temporary folders, and `cargo test`, which
 carries the Go tests of each part over.
 
-The comparison with Go runs only when `CMP_DIR` names a scratch folder: `go test -run
-TestCompare .` writes generated dispatches and Go's answers there, and `cargo test compare --
---nocapture` checks the crate against them, printing the counts and every difference. On
-2026-12-03 (Go 1.26.4): 21,341 cases (5,000 events made canonical and judged valid or not,
-1,340 valid ones' sentences, 5,000 badges, 5,000 messages through `IsRelease`, the
-vocabulary), with terminal escapes, Unicode spaces, non-ASCII actions and broken JSON among
-them; every answer Go's.
-
-The same run's `TestCompareOutbox` and `TestCompareStream` (compare_outbox_test.go) run the
-outbox and the stream against a raw TCP server that answers with scripted bytes, recording
-what each side sent, said and left in its outbox; `cargo test compare` replays them against the
-same bytes (rust/src/compare_outbox.rs), and `go_and_rust_share_one_outbox` runs a Go producer
-(`TestComparePeer`) and a Rust one on one outbox at once. On 2026-12-03: 480 outbox cases, 1,027
-steps (the Go tests' situations; ages around every change of the waiting message's wording; the
-30-day memory's edge; missing, empty, folder and odd-byte tokens and outboxes; 21 kinds of
-answer, redirects, truncated and chunked bodies; retries; a canceled flush; 400 generated
-sequences of enqueue, flush and publish) and 535 stream cases (the Go tests' streams, statuses,
-silence before and during a line, a cancel, lines of 512 KiB and around it, CR and CRLF ends,
-four framings with gzip, 500 generated streams), every answer Go's but these, all of them
-netclient's wording or its taking header values as text (`known` in compare_outbox.rs counts
-them; on netclient v0.1.5, which sends a byte outside ASCII and drops a redirected body's
-headers as Go does):
+Where the crate differs from the Go, all of it netclient's wording or its taking header values
+as text:
 
 - a token file holding a byte that isn't UTF-8: Go sends the byte, the crate sends U+FFFD;
 - a connection closed after a 1xx answer: Go says `net/http: HTTP/1.x transport connection
   broken: unexpected EOF`, netclient `EOF`;
 - a malformed status line, a malformed chunk, and a URL with no scheme are worded as hyper and
   the url crate word them.
-
-The shared outbox held all 300 dispatches of the two producers once each, the producers
-taking turns about 300 times.
 
 ## Shipping
 
