@@ -1,6 +1,6 @@
 [package]
 name = "feed-client"
-version = "0.1.0"
+version = "0.1.11"
 edition = "2024"
 description = "Takes part in the house's ntfy feeds as the Go package does: the at.activity/v1 dispatch, its outbox and its follower"
 license = "MIT"
@@ -12,18 +12,18 @@ name = "feed"
 
 [dependencies]
 # A dispatch read and written as Go's encoding/json does, its ID from that JSON.
-gojson = { git = "https://forgejo.romaine.life/ordos/gojson", tag = "v0.1.0" }
+gojson = { git = "https://forgejo.romaine.life/ordos/gojson" }
 serde = { version = "1.0.229", features = ["derive"] }
 # Go's %q in an error, and strings.ToUpper in a badge.
-gostrings = { git = "https://forgejo.romaine.life/ordos/gostrings", tag = "v0.1.4" }
+gostrings = { git = "https://forgejo.romaine.life/ordos/gostrings" }
 # The outbox's time, and a silent stream's limit worded as Go's Duration.
-gotime = { git = "https://forgejo.romaine.life/ordos/gotime", tag = "v0.1.5" }
+gotime = { git = "https://forgejo.romaine.life/ordos/gotime" }
 # The outbox sends with it, as the Go's sends with the Go netclient.
-netclient = { git = "https://forgejo.romaine.life/ordos/netclient", tag = "v0.1.8" }
+netclient = { git = "https://forgejo.romaine.life/ordos/netclient" }
 # The outbox's file calls (CreateTemp, Rename, ReadFile, the lock) and their errors, as Go's os package makes them.
-goos = { git = "https://forgejo.romaine.life/ordos/goos", tag = "v0.1.8" }
+goos = { git = "https://forgejo.romaine.life/ordos/goos" }
 # Go's path/filepath: the outbox's and its lock's paths.
-gopath = { git = "https://forgejo.romaine.life/ordos/gopath", tag = "v0.1.4" }
+gopath = { git = "https://forgejo.romaine.life/ordos/gopath" }
 sha2 = "0.10.9"
 
 [dev-dependencies]
