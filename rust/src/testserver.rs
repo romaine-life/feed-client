@@ -1,7 +1,6 @@
-//! A raw TCP server for the tests and the comparison, the Rust twin of the Go comparison's
-//! `rawServer` (compare_outbox_test.go): it answers each request with scripted bytes and
-//! keeps each request normalized (its request line, its headers with lower-case names
-//! sorted, its body).
+//! A raw TCP server for the tests: it answers each request with scripted bytes, its script
+//! given the request normalized (its request line, its headers with lower-case names sorted,
+//! its body).
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
@@ -16,8 +15,6 @@ pub(crate) enum After {
     Close,
     /// Holds the connection until the client closes it.
     Hang,
-    /// Reads the next request on the same connection.
-    Keep,
 }
 
 #[derive(Clone, Debug)]
@@ -40,15 +37,12 @@ impl Reply {
     }
 }
 
-const ACCEPTED: &str = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 17\r\nConnection: close\r\n\r\n{\"id\":\"accepted\"}";
-
 type Script = Arc<dyn Fn(usize, &str) -> Reply + Send + Sync>;
 
 struct Shared {
     addr: String,
     script: Script,
     count: Mutex<usize>,
-    requests: Mutex<Vec<Vec<u8>>>,
     stopped: AtomicBool,
 }
 
@@ -59,16 +53,6 @@ pub(crate) struct Server {
 }
 
 impl Server {
-    /// A server answering with `replies` in turn, then with ntfy's acceptance.
-    pub fn replies(replies: Vec<Reply>) -> Server {
-        Server::script(move |n, _| {
-            replies.get(n).cloned().unwrap_or(Reply {
-                raw: ACCEPTED.as_bytes().to_vec(),
-                after: After::Close,
-            })
-        })
-    }
-
     /// A server answering the `n`th request (from 0), given its normalized text, with what
     /// `script` gives.
     pub fn script(script: impl Fn(usize, &str) -> Reply + Send + Sync + 'static) -> Server {
@@ -78,7 +62,6 @@ impl Server {
             addr,
             script: Arc::new(script),
             count: Mutex::new(0),
-            requests: Mutex::new(Vec::new()),
             stopped: AtomicBool::new(false),
         });
         let conns: Arc<Mutex<Vec<JoinHandle<()>>>> = Arc::default();
@@ -102,17 +85,8 @@ impl Server {
         }
     }
 
-    pub fn addr(&self) -> &str {
-        &self.shared.addr
-    }
-
     pub fn url(&self) -> String {
         format!("http://{}", self.shared.addr)
-    }
-
-    /// The requests since the last `take`, normalized, the server's address as `<server>`.
-    pub fn take(&self) -> Vec<Vec<u8>> {
-        std::mem::take(&mut *self.shared.requests.lock().unwrap())
     }
 }
 
@@ -133,42 +107,37 @@ fn serve(s: &Shared, stream: TcpStream) {
     let _ = stream.set_read_timeout(Some(Duration::from_millis(50)));
     let mut writer = stream.try_clone().unwrap();
     let mut r = BufReader::new(stream);
-    loop {
-        let Some(req) = read_request(&mut r, &s.stopped) else {
-            return;
-        };
-        let req = replace(&req, s.addr.as_bytes(), b"<server>");
-        let n = {
-            let mut count = s.count.lock().unwrap();
-            *count += 1;
-            *count - 1
-        };
-        let reply = (s.script)(n, &String::from_utf8_lossy(&req));
-        s.requests.lock().unwrap().push(req);
-        let _ = writer.write_all(&reply.raw);
-        let _ = writer.flush();
-        match reply.after {
-            After::Keep => continue,
-            After::Hang => {
-                let mut buf = [0u8; 4096];
-                loop {
-                    match r.get_mut().read(&mut buf) {
-                        Ok(0) => break,
-                        Ok(_) => {}
-                        Err(e) if is_timeout(&e) => {
-                            if s.stopped.load(Ordering::SeqCst) {
-                                break;
-                            }
+    let Some(req) = read_request(&mut r, &s.stopped) else {
+        return;
+    };
+    let req = replace(&req, s.addr.as_bytes(), b"<server>");
+    let n = {
+        let mut count = s.count.lock().unwrap();
+        *count += 1;
+        *count - 1
+    };
+    let reply = (s.script)(n, &String::from_utf8_lossy(&req));
+    let _ = writer.write_all(&reply.raw);
+    let _ = writer.flush();
+    match reply.after {
+        After::Hang => {
+            let mut buf = [0u8; 4096];
+            loop {
+                match r.get_mut().read(&mut buf) {
+                    Ok(0) => break,
+                    Ok(_) => {}
+                    Err(e) if is_timeout(&e) => {
+                        if s.stopped.load(Ordering::SeqCst) {
+                            break;
                         }
-                        Err(_) => break,
                     }
+                    Err(_) => break,
                 }
             }
-            After::Close => {}
         }
-        let _ = writer.shutdown(Shutdown::Both);
-        return;
+        After::Close => {}
     }
+    let _ = writer.shutdown(Shutdown::Both);
 }
 
 fn is_timeout(e: &std::io::Error) -> bool {
