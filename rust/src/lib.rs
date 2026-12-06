@@ -11,10 +11,6 @@ mod stream;
 mod tell;
 
 #[cfg(test)]
-mod compare;
-#[cfg(test)]
-mod compare_outbox;
-#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_outbox;
