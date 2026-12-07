@@ -121,6 +121,11 @@ impl Stream<'_> {
         let client = self.client.as_ref().unwrap_or_else(|| default_client());
         let resp = match client.send(req) {
             Ok(resp) => resp,
+            // The silence ran out before ntfy answered: that is ntfy saying nothing too,
+            // however long the connection took.
+            Err(_) if parent.ended().is_none() && ctx.ended().is_some() => {
+                return self.said_nothing();
+            }
             Err(err) => return Error::new(err.to_string()),
         };
         if resp.status() != 200 {
@@ -137,15 +142,19 @@ impl Stream<'_> {
             }
         }
         if parent.ended().is_none() && ctx.ended().is_some() {
-            return Error::new(format!(
-                "ntfy said nothing for {}",
-                gotime::Duration(self.silent.as_nanos().min(i64::MAX as u128) as i64)
-            ));
+            return self.said_nothing();
         }
         if let Some(why) = parent.ended() {
             return Error::new(why.to_string());
         }
         Error::new("ntfy closed the connection")
+    }
+
+    fn said_nothing(&self) -> Error {
+        Error::new(format!(
+            "ntfy said nothing for {}",
+            gotime::Duration(self.silent.as_nanos().min(i64::MAX as u128) as i64)
+        ))
     }
 
     /// Go's `bufio.Scanner` with `ScanLines` over the body: each line, its `\r` dropped,

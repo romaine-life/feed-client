@@ -1,6 +1,6 @@
 [package]
 name = "feed-client"
-version = "0.1.11"
+version = "0.1.14"
 edition = "2024"
 description = "Takes part in the house's ntfy feeds as the Go package does: the at.activity/v1 dispatch, its outbox and its follower"
 license = "MIT"

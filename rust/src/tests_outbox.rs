@@ -238,6 +238,8 @@ fn stream_hands_on_open_and_messages_then_says_why_it_ended() {
     );
 }
 
+/// The silence counts from the request, so on a busy runner it may run out while the
+/// connection is still being made (ix/ix run 426): either way it ends the same.
 #[test]
 fn stream_gives_up_on_silence() {
     let server = Server::script(|_, _| Reply {
