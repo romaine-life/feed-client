@@ -8,8 +8,8 @@ package feed
 // is not missed.
 //
 // feed-client doesn't tell the world itself: it links no language, so a program past
-// the fence (at-update, home-sync) can take it (ordos.md 3.1). The caller supplies the
+// the fence (at-update, home-sync) can take it (ix.md 3.1). The caller supplies the
 // telling as Config.Told: a program past the fence runs the installed
-// `ordos -L <world> channel wait -S feed-outbox` as a person would, and a role of the world
+// `ix -L <world> channel wait -S feed-outbox` as a person would, and a role of the world
 // signals the channel over its own connection.
 const OutboxChannel = "feed-outbox"

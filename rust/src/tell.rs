@@ -8,7 +8,7 @@
 /// not missed.
 ///
 /// feed-client doesn't tell the world itself: it links no language, so a program past
-/// the fence can take it (ordos.md 3.1). The caller supplies the telling as
+/// the fence can take it (ix.md 3.1). The caller supplies the telling as
 /// `Config::told`. Go's `OutboxChannel`.
 pub const OUTBOX_CHANNEL: &str = "feed-outbox";
 

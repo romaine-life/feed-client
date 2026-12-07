@@ -1,7 +1,7 @@
 # feed-client
 
-> A library of [ordos](https://forgejo.romaine.life/ix/ix): ordos is its first consumer,
-> and what ordos needs decides a change here. Repositories outside ordos use it too, from
+> A library of [ix](https://forgejo.romaine.life/ix/ix): ix is its first consumer,
+> and what ix needs decides a change here. Repositories outside ix use it too, from
 > `forgejo.romaine.life/ix/feed-client`; what they need comes second.
 
 What a program needs to take part in the estate's ntfy feeds: the `at.activity/v1` dispatch (`Event`,
