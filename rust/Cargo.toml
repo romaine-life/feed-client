@@ -14,8 +14,6 @@ name = "feed"
 # A dispatch read and written as Go's encoding/json does, its ID from that JSON.
 gojson = { git = "https://forgejo.romaine.life/ix/gojson" }
 serde = { version = "1.0.229", features = ["derive"] }
-# Go's %q in an error, and strings.ToUpper in a badge.
-gostrings = { git = "https://forgejo.romaine.life/ix/gostrings" }
 # The outbox's time, and a silent stream's limit worded as Go's Duration.
 gotime = { git = "https://forgejo.romaine.life/ix/gotime" }
 # The outbox sends with it, as the Go's sends with the Go netclient.

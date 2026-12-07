@@ -6,9 +6,6 @@ use std::sync::LazyLock;
 
 use sha2::{Digest, Sha256};
 
-use gostrings::strconv::quote;
-use gostrings::strings::to_upper;
-
 /// How long a dispatch is kept: ntfy's cache, the outbox's memory of what it sent, and
 /// the Switchyard's archive.
 pub const KEEP_DAYS: i64 = 30;
@@ -215,8 +212,8 @@ impl Event {
     pub fn valid(&self) -> Result<(), Invalid> {
         if self.schema != SCHEMA {
             return Err(Invalid(format!(
-                "uses format {}; this viewer reads {SCHEMA}",
-                quote(&self.schema)
+                "uses format {:?}; this viewer reads {SCHEMA}",
+                self.schema,
             )));
         }
         if self.source.is_empty() {
@@ -226,15 +223,12 @@ impl Event {
             return Err(Invalid("names no subject".into()));
         }
         if !ACTIONS.contains_key(self.action.as_str()) {
-            return Err(Invalid(format!(
-                "has unknown action {}",
-                quote(&self.action)
-            )));
+            return Err(Invalid(format!("has unknown action {:?}", self.action,)));
         }
         if !SUBJECTS.contains_key(self.subject.r#type.as_str()) {
             return Err(Invalid(format!(
-                "has unknown subject type {}",
-                quote(&self.subject.r#type)
+                "has unknown subject type {:?}",
+                self.subject.r#type,
             )));
         }
         Ok(())
@@ -264,7 +258,7 @@ impl Event {
         if phrase.starts_with("{s}") && !self.noun().is_empty() {
             // Go upper-cases the first byte; it is the noun's, which is ASCII.
             if let Some(first) = s.get(..1) {
-                s = to_upper(first) + &s[1..];
+                s = first.to_uppercase() + &s[1..];
             }
         }
         if !self.from.is_empty() && !self.to.is_empty() {
@@ -285,7 +279,7 @@ impl Event {
 pub fn badge(action: &str) -> String {
     match ACTIONS.get(action) {
         Some(a) => a.badge.to_string(),
-        None => format!("[?] {}", to_upper(action)),
+        None => format!("[?] {}", action.to_uppercase()),
     }
 }
 

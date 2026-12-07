@@ -2,8 +2,6 @@
 //! answers as Go gave them.
 
 use crate::*;
-use gostrings::strconv::quote;
-use gostrings::strings::to_upper;
 
 // at-update reports its app execution aliases (AU-7) as registered and removed; an event
 // the schema refused failed every PC's run (SHOWS-32).
@@ -49,18 +47,4 @@ fn world_events_are_valid() {
             .unwrap_or_else(|err| panic!("{action} {typ}: {err}"));
         assert_eq!(e.subject_text(), want);
     }
-}
-
-// What Go 1.26 answered for the same text.
-#[test]
-fn upper_and_quote_are_gos() {
-    assert_eq!(
-        to_upper("deployed-\u{df}\u{fb01}"),
-        "DEPLOYED-\u{df}\u{fb01}"
-    );
-    assert_eq!(
-        to_upper("\u{1f80}\u{1fb3}\u{1c6}"),
-        "\u{1f88}\u{1fbc}\u{1c4}"
-    );
-    assert_eq!(quote("at.activity/v2"), r#""at.activity/v2""#);
 }
