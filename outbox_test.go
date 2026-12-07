@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"forgejo.romaine.life/ordos/netclient"
+	"forgejo.romaine.life/ix/netclient"
 )
 
 func testConfig(t *testing.T) Config {

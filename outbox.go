@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"forgejo.romaine.life/ordos/netclient"
+	"forgejo.romaine.life/ix/netclient"
 )
 
 // MaxEvents is the most an outbox holds unsent, and the most the Switchyard keeps.
