@@ -1,0 +1,14 @@
+# What feed-client builds against (pipeline-templates suites/c/uses.mjs): a world component as
+# <owner/repo>, an outside library by its name on the world's list (ix/ix release/outside.pin).
+ix/base
+# A dispatch and the outbox read and written as JSON, and ntfy's stream lines read.
+ix/decl
+# The outbox's sends and the stream's subscription.
+ix/netclient
+# The outbox's files, its lock, its temporary file's name, the clock, and the stream's silence.
+ix/platform
+# platform's core.h and file.h name logline's levels (enum logline_level) in their log calls, so
+# feed-client reads logline's header through them.
+ix/logline
+# A dispatch's ID: the SHA-256 of its JSON.
+mbedtls
