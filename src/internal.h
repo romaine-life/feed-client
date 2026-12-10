@@ -3,6 +3,7 @@
 #define FEED_INTERNAL_H
 
 #include "feed.h"
+#include "gotext.h"
 #include "platform/file.h"
 
 // A str as printf's "%.*s" takes it.
@@ -17,20 +18,6 @@
     X(opt(list(record(feed_event))), queue, "queue")                                                                   \
     X(opt(map(i64)), seen, "seen")
 DECL_RECORD(feed_pending, FEED_PENDING);
-
-// UTF-8's next rune of s at *at, moving *at past it: a byte that doesn't start a valid encoding is
-// U+FFFD and one byte, as Go's range over a string reads it.
-uint32_t feed_next_rune(str s, size_t *at);
-// The rune as UTF-8, appended to out.
-void feed_put_rune(struct buf *out, uint32_t r);
-
-// JSON text as Go's encoder writes its strings: <, >, & and U+2028 and U+2029 escaped (decl's
-// writer escapes only what serde_json does). They only stand inside strings, so the whole text is
-// gone over. Appended to out.
-void feed_go_json(str in, struct buf *out);
-
-// Go's strconv.Quote of s, appended to out.
-void feed_go_quote(str s, struct buf *out);
 
 // Copies an event, every string its own.
 void feed_event_copy(const struct feed_event *from, struct feed_event *to);

@@ -3,6 +3,8 @@
 ix/base
 # A dispatch and the outbox read and written as JSON, and ntfy's stream lines read.
 ix/decl
+# Go's runes, strconv.Quote and its encoder's escapes, as Go's feed writes them.
+ix/gotext
 # The outbox's sends and the stream's subscription.
 ix/netclient
 # The outbox's files, its lock, its temporary file's name, the clock, and the stream's silence.

@@ -97,7 +97,7 @@ STATUS static enum status save_outbox(const struct feed_config *c, const struct 
     buf_init(&b, alloc_heap());
     buf_init(&path, alloc_heap());
     decl_json_write(&feed_pending_decl, s, decl_json_compact, &serde);
-    feed_go_json(buf_str(&serde), &b);
+    gotext_json_escape(buf_str(&serde), &b);
     outbox_path(c, &path);
     enum status saved = write_atomic(buf_str(&path), buf_str(&b), err);
     buf_drop(&serde);
@@ -333,7 +333,7 @@ static void publication(const struct feed_config *c, const struct feed_event *e,
     decl_json_key(&w, STR("topic"));
     decl_json_string(&w, c->topic);
     decl_json_object_end(&w);
-    feed_go_json(buf_str(&serde), out);
+    gotext_json_escape(buf_str(&serde), out);
     buf_drop(&message);
     buf_drop(&serde);
 }

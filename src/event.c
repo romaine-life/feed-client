@@ -98,69 +98,6 @@ const struct feed_subject_type *feed_subject_type_of(str key) {
 
 // ---- Runes
 
-uint32_t feed_next_rune(str s, size_t *at) {
-    size_t i = *at;
-    unsigned char b0 = (unsigned char)s.ptr[i];
-    if (b0 < 0x80) {
-        *at = i + 1;
-        return b0;
-    }
-    size_t n;
-    uint32_t r, least;
-    if (b0 >= 0xC2 && b0 <= 0xDF) {
-        n = 2;
-        r = b0 & 0x1Fu;
-        least = 0x80;
-    } else if (b0 >= 0xE0 && b0 <= 0xEF) {
-        n = 3;
-        r = b0 & 0x0Fu;
-        least = 0x800;
-    } else if (b0 >= 0xF0 && b0 <= 0xF4) {
-        n = 4;
-        r = b0 & 0x07u;
-        least = 0x10000;
-    } else {
-        *at = i + 1;
-        return 0xFFFD;
-    }
-    if (i + n > s.len) {
-        *at = i + 1;
-        return 0xFFFD;
-    }
-    for (size_t k = 1; k < n; k++) {
-        unsigned char b = (unsigned char)s.ptr[i + k];
-        if ((b & 0xC0) != 0x80) {
-            *at = i + 1;
-            return 0xFFFD;
-        }
-        r = (r << 6) | (b & 0x3Fu);
-    }
-    if (r < least || r > 0x10FFFF || (r >= 0xD800 && r <= 0xDFFF)) {
-        *at = i + 1;
-        return 0xFFFD;
-    }
-    *at = i + n;
-    return r;
-}
-
-void feed_put_rune(struct buf *out, uint32_t r) {
-    if (r < 0x80) {
-        buf_put_byte(out, (char)r);
-    } else if (r < 0x800) {
-        buf_put_byte(out, (char)(0xC0 | (r >> 6)));
-        buf_put_byte(out, (char)(0x80 | (r & 0x3F)));
-    } else if (r < 0x10000) {
-        buf_put_byte(out, (char)(0xE0 | (r >> 12)));
-        buf_put_byte(out, (char)(0x80 | ((r >> 6) & 0x3F)));
-        buf_put_byte(out, (char)(0x80 | (r & 0x3F)));
-    } else {
-        buf_put_byte(out, (char)(0xF0 | (r >> 18)));
-        buf_put_byte(out, (char)(0x80 | ((r >> 12) & 0x3F)));
-        buf_put_byte(out, (char)(0x80 | ((r >> 6) & 0x3F)));
-        buf_put_byte(out, (char)(0x80 | (r & 0x3F)));
-    }
-}
-
 // Unicode's control characters (Cc), as Rust's char::is_control.
 static bool is_control(uint32_t r) {
     return r < 0x20 || (r >= 0x7F && r <= 0x9F);
@@ -199,7 +136,7 @@ static void clean(struct buf *field) {
     bool gap = false;
     size_t at = 0;
     while (at < s.len) {
-        uint32_t r = feed_next_rune(s, &at);
+        uint32_t r = gotext_next_rune(s, &at);
         if (is_control(r) || is_space(r)) {
             gap = out.len > 0;
             continue;
@@ -208,87 +145,13 @@ static void clean(struct buf *field) {
             buf_put_byte(&out, ' ');
             gap = false;
         }
-        feed_put_rune(&out, r);
+        gotext_put_rune(&out, r);
     }
     buf_drop(field);
     *field = out;
 }
 
 // ---- Go's text
-
-void feed_go_json(str in, struct buf *out) {
-    for (size_t i = 0; i < in.len; i++) {
-        unsigned char b = (unsigned char)in.ptr[i];
-        if (b == '<' || b == '>' || b == '&') {
-            buf_format(out, "\\u00%02x", b);
-        } else if (b == 0xE2 && i + 2 < in.len && (unsigned char)in.ptr[i + 1] == 0x80 &&
-                   ((unsigned char)in.ptr[i + 2] == 0xA8 || (unsigned char)in.ptr[i + 2] == 0xA9)) {
-            buf_put(out, (unsigned char)in.ptr[i + 2] == 0xA8 ? STR("\\u2028") : STR("\\u2029"));
-            i += 2;
-        } else {
-            buf_put_byte(out, (char)b);
-        }
-    }
-}
-
-// Whether Go's strconv.IsPrint holds for a rune past ASCII: letters, marks, numbers, punctuation
-// and symbols. Unicode's spaces, format characters, private use and the noncharacters aren't; a
-// code point Unicode hasn't assigned is taken as printable (Go's tables know which those are).
-static bool printable(uint32_t r) {
-    if (r <= 0xA0 || r == 0xAD || r == 0x1680 || r == 0x061C || r == 0x06DD || r == 0x070F || r == 0x180E ||
-        r == 0xFEFF) {
-        return false;
-    }
-    if ((r >= 0x0600 && r <= 0x0605) || (r >= 0x2000 && r <= 0x200F) || (r >= 0x2028 && r <= 0x202F) ||
-        (r >= 0x205F && r <= 0x206F) || r == 0x3000 || (r >= 0xD800 && r <= 0xF8FF) ||
-        (r >= 0xFDD0 && r <= 0xFDEF) || (r >= 0xFFF9 && r <= 0xFFFB) || (r & 0xFFFE) == 0xFFFE ||
-        r >= 0xF0000 || (r >= 0xE0000 && r <= 0xE007F)) {
-        return false;
-    }
-    return true;
-}
-
-void feed_go_quote(str s, struct buf *out) {
-    buf_put_byte(out, '"');
-    size_t at = 0;
-    while (at < s.len) {
-        size_t from = at;
-        uint32_t r = feed_next_rune(s, &at);
-        if (r == 0xFFFD && at == from + 1 && (unsigned char)s.ptr[from] >= 0x80) {
-            buf_format(out, "\\x%02x", (unsigned char)s.ptr[from]);
-            continue;
-        }
-        if (r == '"' || r == '\\') {
-            buf_put_byte(out, '\\');
-            buf_put_byte(out, (char)r);
-        } else if (r >= 0x20 && r < 0x7F) {
-            buf_put_byte(out, (char)r);
-        } else if (r >= 0x80 && printable(r)) {
-            feed_put_rune(out, r);
-        } else if (r == '\a') {
-            buf_put(out, STR("\\a"));
-        } else if (r == '\b') {
-            buf_put(out, STR("\\b"));
-        } else if (r == '\f') {
-            buf_put(out, STR("\\f"));
-        } else if (r == '\n') {
-            buf_put(out, STR("\\n"));
-        } else if (r == '\r') {
-            buf_put(out, STR("\\r"));
-        } else if (r == '\t') {
-            buf_put(out, STR("\\t"));
-        } else if (r == '\v') {
-            buf_put(out, STR("\\v"));
-        } else if (r < ' ' || r == 0x7F) {
-            buf_format(out, "\\x%02x", (unsigned)r);
-        } else if (r < 0x10000) {
-            buf_format(out, "\\u%04x", (unsigned)r);
-        } else {
-            buf_format(out, "\\U%08x", (unsigned)r);
-        }
-    }
-    buf_put_byte(out, '"');
-}
 
 // Go's fmtFrac: v's last prec digits written before b[*w] as a fraction, its trailing zeros (and a
 // fraction of none) left out; v keeps what is left.
@@ -396,7 +259,7 @@ void feed_event_json(const struct feed_event *e, struct buf *out) {
     struct buf serde;
     buf_init(&serde, alloc_heap());
     decl_json_write(&feed_event_decl, e, decl_json_compact, &serde);
-    feed_go_json(buf_str(&serde), out);
+    gotext_json_escape(buf_str(&serde), out);
     buf_drop(&serde);
 }
 
@@ -450,7 +313,7 @@ enum status feed_event_valid(const struct feed_event *e, struct error *why) {
     if (!str_eq(buf_str(&e->schema), STR(FEED_SCHEMA))) {
         struct buf q;
         buf_init(&q, alloc_heap());
-        feed_go_quote(buf_str(&e->schema), &q);
+        gotext_quote(buf_str(&e->schema), &q);
         error_set(why, "uses format %.*s; this viewer reads " FEED_SCHEMA, FEED_S(buf_str(&q)));
         buf_drop(&q);
         return status_failed;
@@ -475,7 +338,7 @@ enum status feed_event_valid(const struct feed_event *e, struct error *why) {
     if (unknown != nullptr) {
         struct buf q;
         buf_init(&q, alloc_heap());
-        feed_go_quote(word, &q);
+        gotext_quote(word, &q);
         error_set(why, "has unknown %s %.*s", unknown, FEED_S(buf_str(&q)));
         buf_drop(&q);
         return status_failed;
@@ -493,7 +356,7 @@ static void put_trimmed(struct buf *out, str s) {
     size_t start = 0;
     while (start < s.len) {
         size_t at = start;
-        if (!is_space(feed_next_rune(s, &at))) {
+        if (!is_space(gotext_next_rune(s, &at))) {
             break;
         }
         start = at;
@@ -506,7 +369,7 @@ static void put_trimmed(struct buf *out, str s) {
             from--;
         }
         size_t at = from;
-        uint32_t r = feed_next_rune(s, &at);
+        uint32_t r = gotext_next_rune(s, &at);
         if (at != end || !is_space(r)) {
             break;
         }
