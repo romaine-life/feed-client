@@ -63,7 +63,7 @@ const struct feed_subject_type feed_subject_types[] = {
     {"pull-request", "pull request"},
     {"release", "release"},
     {"repository", "repository"},
-    // The world, ordos (ATT-55): at-update pushes his world's environment and moves it onto a new
+    // The world, ix (ATT-55): at-update pushes his world's environment and moves it onto a new
     // build, and the move restarts its roles.
     {"role", "role"},
     {"scheduled-task", "scheduled task"},
