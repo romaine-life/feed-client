@@ -32,7 +32,7 @@ import feed "forgejo.romaine.life/ix/feed-client"
 [ORD-222](https://openproject.home.romaine.life/wp/ORD-222)). It replaced the Rust crate, which is in
 this repository's history up to the port; the Go package stays beside it until its last Go user
 has converted ([ORD-122](https://openproject.home.romaine.life/wp/ORD-122)). A world component builds it in
-through Ammon, beside ix/base, ix/decl, ix/netclient and ix/platform:
+through anvil/builder, beside ix/base, ix/decl, ix/netclient and ix/platform:
 
 ```c
 #include "feed.h"
@@ -76,7 +76,7 @@ the Go package's, so a Go and a C producer can share one outbox.
 `go test ./...` for the Go package, against `httptest` servers and temporary folders, and for the C:
 
 ```sh
-ammon . --name ix/feed-client --with ix/base=<checkout> --with ix/decl=<checkout>     --with ix/netclient=<checkout> --with ix/platform=<checkout> --with ix/logline=<checkout>     --with ix/pcre2-world=<checkout> --outside <ix/ix checkout>/release/outside.pin
+bootstrap test ix/feed-client=<this checkout>   # in an ix/ix checkout (ix.md §8.1)
 ```
 
 `test/feed_test.c` carries the Rust's tests (the Go package's tests of each part), against a

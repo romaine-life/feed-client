@@ -15,7 +15,7 @@ static constexpr uint64_t never_ms = 10ULL * 365 * 24 * 3600 * 1000;
 static struct platform_mutex default_lock = PLATFORM_MUTEX_INIT;
 static struct netclient_client *default_http;
 
-#ifdef AMMON_TEST
+#ifdef TEST_BUILD
 // The test build's leak list counts the default client, which the process keeps.
 static void free_default_client(void) {
     netclient_client_free(default_http);
@@ -30,7 +30,7 @@ static struct netclient_client *default_client(void) {
     if (default_http == nullptr) {
         struct netclient_options o = {.headers_ms = never_ms, .idle_ms = never_ms, .no_retry = true};
         default_http = netclient_client_new(&o);
-#ifdef AMMON_TEST
+#ifdef TEST_BUILD
         if (atexit(free_default_client) != 0) {
             fault("feed: atexit failed");
         }

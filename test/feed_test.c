@@ -4,7 +4,7 @@
 // of Go: its JSON, its quoting, its durations.
 #include "feed.h"
 
-#include <ammon_test.h>
+#include <test_harness.h>
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
