@@ -37,4 +37,9 @@ void feed_elapsed(int64_t ns, struct buf *out);
 STATUS enum status feed_lock_outbox(str dir, struct platform_file *lock, struct error *err);
 void feed_unlock_outbox(struct platform_file *lock);
 
+// A call to ntfy through the door (doors.h), whose URL is given whole: to ntfy, or to a test's stand-in on loopback.
+// Any other address is refused.
+STATUS enum status feed_ntfy_send(struct netclient_client *c, const struct netclient_request *req,
+                                  struct netclient_response **out, struct netclient_error *err);
+
 #endif

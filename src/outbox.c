@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "internal.h"
+#include "feed_doors.h"
 #include "platform/core.h"
 
 static constexpr int64_t second_ns = 1'000'000'000;
@@ -338,6 +339,22 @@ static void publication(const struct feed_config *c, const struct feed_event *e,
     buf_drop(&serde);
 }
 
+enum status feed_ntfy_send(struct netclient_client *c, const struct netclient_request *req,
+                           struct netclient_response **out, struct netclient_error *err) {
+    struct decl_door_test test;
+    if (decl_door_stand_in(req->url, &test)) {
+        return feed_door_ntfy(&test, c, req, out, err);
+    }
+    str rest;
+    if (decl_door_fits(str_from(feed_door_ntfy_far), req->url, &rest)) {
+        return feed_door_ntfy(nullptr, c, req, out, err);
+    }
+    *err = (struct netclient_error){.fault = netclient_fault_other};
+    error_set(&err->text, "%.*s: the feeds reach only %s (ix/feed-client's doors)", FEED_S(req->url),
+              feed_door_ntfy_far);
+    return status_failed;
+}
+
 STATUS static enum status send(struct netclient_cancel *cancel, const struct feed_config *c, struct feed_pending *s,
                                struct error *err) {
     struct buf file;
@@ -390,7 +407,7 @@ STATUS static enum status send(struct netclient_cancel *cancel, const struct fee
         };
         struct netclient_response *resp = nullptr;
         struct netclient_error failed;
-        enum status sent = netclient_send(client, &req, &resp, &failed);
+        enum status sent = feed_ntfy_send(client, &req, &resp, &failed);
         buf_drop(&body);
         if (sent != status_ok) {
             error_set(err, "%.*s", FEED_S(netclient_error_text(&failed)));

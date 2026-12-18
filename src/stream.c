@@ -210,7 +210,7 @@ void feed_stream_read(const struct feed_stream *s, struct netclient_cancel *pare
     struct netclient_client *client = s->client != nullptr ? s->client : default_client();
     struct netclient_response *resp = nullptr;
     struct netclient_error err;
-    if (netclient_send(client, &req, &resp, &err) != status_ok) {
+    if (feed_ntfy_send(client, &req, &resp, &err) != status_ok) {
         // The silence ran out before ntfy answered: that is ntfy saying nothing too, however long
         // the connection took.
         if (netclient_cancel_ended(parent) == netclient_ended_not &&
