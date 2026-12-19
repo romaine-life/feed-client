@@ -5,6 +5,7 @@
 #include "internal.h"
 #include "platform/core.h"
 #include "platform/thread.h"
+#include "retry.h"
 
 // The longest line the stream takes, as Go's bufio.Scanner is set up: 512 KiB.
 static constexpr size_t max_line = (size_t)512 * 1024;
@@ -41,35 +42,39 @@ static struct netclient_client *default_client(void) {
     return c;
 }
 
-// Cancels a stream once it has been silent too long; silence_reset starts the wait again.
+// Cancels a stream once it has been silent too long; silence_reset starts the wait again. The watch
+// pauses until the deadline it read (ix/retry's retry_pause, which silence_stop's stop ends at once),
+// then looks again, as a reset may have moved it on meanwhile.
 struct silence {
     struct platform_mutex lock;
-    struct platform_cond wake;
     uint64_t deadline_ms;
     uint64_t limit_ms;
-    bool done;
+    struct retry_stop *stop; // stopped under lock, so no cancel comes once silence_stop has begun
     struct netclient_cancel *cancel;
     struct platform_thread *thread;
 };
 
 static void silence_watch(void *arg) {
     struct silence *s = arg;
-    platform_mutex_lock(&s->lock);
-    while (!s->done) {
+    for (;;) {
+        platform_mutex_lock(&s->lock);
         uint64_t now = platform_timer_ms();
-        if (now >= s->deadline_ms) {
+        bool stopped = retry_stopped(s->stop);
+        bool silent = !stopped && now >= s->deadline_ms;
+        if (silent) {
             netclient_cancel_cancel(s->cancel);
-            break;
         }
-        (void)platform_cond_wait_ms(&s->wake, &s->lock, s->deadline_ms - now);
+        uint64_t left = stopped || silent ? 0 : s->deadline_ms - now;
+        platform_mutex_unlock(&s->lock);
+        if (stopped || silent || !retry_pause(s->stop, left)) {
+            return;
+        }
     }
-    platform_mutex_unlock(&s->lock);
 }
 
 static void silence_start(struct silence *s, uint64_t limit_ms, struct netclient_cancel *cancel) {
-    *s = (struct silence){.limit_ms = limit_ms, .cancel = cancel};
+    *s = (struct silence){.limit_ms = limit_ms, .cancel = cancel, .stop = retry_stop_new()};
     platform_mutex_init(&s->lock);
-    platform_cond_init(&s->wake);
     s->deadline_ms = platform_timer_ms() + limit_ms;
     struct error err;
     if (platform_thread_start(silence_watch, s, 0, "feed-silence", &s->thread, &err) != status_ok) {
@@ -85,11 +90,10 @@ static void silence_reset(struct silence *s) {
 
 static void silence_stop(struct silence *s) {
     platform_mutex_lock(&s->lock);
-    s->done = true;
-    platform_cond_broadcast(&s->wake);
+    retry_stop_now(s->stop);
     platform_mutex_unlock(&s->lock);
     platform_thread_join(s->thread);
-    platform_cond_finish(&s->wake);
+    retry_stop_free(s->stop);
     platform_mutex_finish(&s->lock);
 }
 

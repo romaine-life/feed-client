@@ -14,3 +14,5 @@ ix/platform
 ix/logline
 # A dispatch's ID: the SHA-256 of its JSON.
 mbedtls
+# The silence watch's pause, which the stream's end stops (retry_pause).
+ix/retry
