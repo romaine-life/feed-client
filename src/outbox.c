@@ -257,7 +257,7 @@ void feed_waiting(const struct feed_event *queue, size_t count, int64_t now_ns, 
     buf_put(out, STR(" ago"));
 }
 
-// Go's strings.TrimSpace over the token file's bytes: ASCII's white space and Unicode's.
+// Go's strings.TrimSpace over the token's bytes: ASCII's white space and Unicode's.
 static str trim_space(str s) {
     static const str spaces[] = {
         STR("\t"),         STR("\n"),         STR("\v"),         STR("\f"),         STR("\r"),
@@ -357,17 +357,8 @@ enum status feed_ntfy_send(struct netclient_client *c, const struct netclient_re
 
 STATUS static enum status send(struct netclient_cancel *cancel, const struct feed_config *c, struct feed_pending *s,
                                struct error *err) {
-    struct buf file;
-    buf_init(&file, alloc_heap());
-    struct error why;
-    if (platform_file_read(c->token_file, &file, &why) != status_ok) {
-        buf_drop(&file);
-        error_set(err, "activity sign-in: %s", why.text);
-        return status_failed;
-    }
-    str token = trim_space(buf_str(&file));
+    str token = trim_space(c->token);
     if (token.len == 0) {
-        buf_drop(&file);
         error_set(err, "activity sign-in is missing");
         return status_failed;
     }
@@ -376,8 +367,6 @@ STATUS static enum status send(struct netclient_cancel *cancel, const struct fee
     buf_init(&url, alloc_heap());
     buf_put(&auth, STR("Bearer "));
     buf_put(&auth, token);
-    memset(file.ptr, 0, file.len);
-    buf_drop(&file);
     str base = c->url;
     while (base.len > 0 && base.ptr[base.len - 1] == '/') {
         base.len--;

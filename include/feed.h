@@ -122,12 +122,13 @@ void feed_event_json(const struct feed_event *e, struct buf *out);
 typedef void feed_told_fn(void *ctx);
 
 // Where a program's dispatches wait and where they go: dir holds the outbox, published to url's
-// topic with the ntfy token in token_file.
+// topic signed in with token: the ntfy token itself, which the caller reads where it keeps it (ix/secrets'
+// home/ntfy/token, for most); white space around it is let go.
 struct feed_config {
     str dir;
     str url;
     str topic;
-    str token_file;
+    str token;
     // Delivers the outbox; nullptr is netclient's shared client, which writes its retries to
     // stderr.
     struct netclient_client *http;

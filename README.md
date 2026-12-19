@@ -41,7 +41,7 @@ struct feed_config c = {
     .dir = outbox_dir,
     .url = STR("https://ntfy.home.romaine.life"),
     .topic = STR("activity"),
-    .token_file = token_file,
+    .token = token, // the ntfy token itself, e.g. read by an ix/secrets handle
 };
 struct feed_event e = {0}; // its strings are struct bufs, filled with buf_put
 // ...
