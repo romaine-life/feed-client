@@ -7,7 +7,7 @@
 What a program needs to take part in the estate's ntfy feeds: the `at.activity/v1` dispatch (`Event`,
 its vocabulary and its rules), the durable outbox that publishes dispatches to a topic (`Config`,
 `Publish`), and the follower that reads a topic's live stream and reconnects (`Stream`, `Follow`).
-homesvc, the feed viewer, at-update, home-sync and the avatars service use it.
+The feed viewer, at-update, home-sync and the avatars service use it (and homesvc did, until it left ix on 2026-12-19).
 
 The package is still named `feed`; the repository is `feed-client` because `feed` is the feed
 viewer's.
