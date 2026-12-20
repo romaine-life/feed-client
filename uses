@@ -2,7 +2,7 @@
 # <owner/repo>, an outside library by its name on the world's list (ix/ix release/outside.pin).
 # A dispatch's ID: the SHA-256 of its JSON (base.h); UTF-8 (base/utf8.h).
 ix/base
-# A dispatch read and written as JSON, and ntfy's stream lines read.
+# A dispatch read and written as JSON.
 ix/decl
 # Go's runes, strconv.Quote and its encoder's escapes, as Go's feed writes them.
 ix/gotext

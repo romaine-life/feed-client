@@ -17,6 +17,8 @@ What went (SES-1020), all in this repository's history:
   stay where they are.
 - The C outbox's sends (`feed_enqueue`, `feed_flush`, `feed_publish`), the stream's follower (`feed_stream_read`,
   `feed_follow`) and feed-client's door to ntfy.
+- ntfy's and Forgejo's shapes, which no part used: an ntfy stream's line (`struct feed_message`) and the test for
+  Forgejo announcing a release (`feed_is_release`).
 - The Rust crate, up to the port to C.
 
 It was at-home-tools' `feed` package until shared packages got repositories of their own
@@ -44,9 +46,9 @@ decl_drop(&feed_event_decl, &e);
 
 | Rust | C |
 | --- | --- |
-| `Event`, `Subject`, `Message` | `struct feed_event`, `struct feed_subject`, `struct feed_message` (decl records, `feed_event_decl` and the rest, read as Go read them and given back with `decl_drop`) |
+| `Event`, `Subject` | `struct feed_event`, `struct feed_subject` (decl records, `feed_event_decl` and the rest, read as Go read them and given back with `decl_drop`) |
 | `e.canonical()`, `e.valid()`, `e.sentence()` | `feed_event_canonical(&e)`, `feed_event_valid(&e, &why)`, `feed_event_sentence(&e, &out)` |
-| `badge`, `vocabulary`, `is_release` | `feed_badge`, `feed_vocabulary`, `feed_is_release` |
+| `badge`, `vocabulary` | `feed_badge`, `feed_vocabulary` |
 | `ACTIONS`, `SUBJECTS` | `feed_actions[]`, `feed_subject_types[]` (by key), `feed_action_of`, `feed_subject_type_of` |
 | `SCHEMA`, `KEEP_DAYS`, `MAX_EVENTS` | `FEED_SCHEMA`, `FEED_KEEP_DAYS`, `FEED_MAX_EVENTS` |
 

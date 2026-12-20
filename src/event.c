@@ -8,7 +8,6 @@
 
 DECL_DESCRIBE(feed_subject, FEED_SUBJECT, .defaulted = true, .null_empty = true);
 DECL_DESCRIBE(feed_event, FEED_EVENT, .defaulted = true, .null_empty = true);
-DECL_DESCRIBE(feed_message, FEED_MESSAGE, .defaulted = true, .null_empty = true);
 
 // By key, as the Go's map is listed and looked up.
 const struct feed_action feed_actions[] = {
@@ -310,22 +309,4 @@ void feed_vocabulary(struct buf *out) {
     for (size_t i = 0; i < feed_subject_type_count; i++) {
         buf_format(out, "  %s\n", feed_subject_types[i].key);
     }
-}
-
-bool feed_is_release(str message, str repo) {
-    struct feed_event e = {};
-    struct error err;
-    if (decl_json_read(&feed_event_decl, message, &e, alloc_heap(), &err) != status_ok) {
-        return false;
-    }
-    struct buf prefix;
-    buf_init(&prefix, alloc_heap());
-    buf_put(&prefix, repo);
-    buf_put_byte(&prefix, ' ');
-    bool is = str_eq(buf_str(&e.source), STR("forgejo")) && !str_eq(buf_str(&e.action), STR("removed")) &&
-              str_eq(buf_str(&e.subject.type), STR("release")) &&
-              str_starts_with(buf_str(&e.subject.name), buf_str(&prefix));
-    buf_drop(&prefix);
-    decl_drop(&feed_event_decl, &e);
-    return is;
 }

@@ -1,8 +1,8 @@
 // The house's at.activity/v1 dispatch, as the Go package (feed) had it: the dispatch, its vocabulary and its rules
-// (struct feed_event), and an ntfy stream's line (struct feed_message), for ix/feed's Switchyard. Nothing here
-// reaches ntfy: the outbox's sends and the stream's follower went with feed-client's door, as ix reaches no outside
-// system (SES-1020; kb absorbed-systems-during-genesis). The Go package that published to ntfy went too; it is in
-// this repository's history.
+// (struct feed_event), for ix/feed's Switchyard. Nothing here reaches ntfy or reads its shapes: the outbox's sends,
+// the stream's follower and its line, and the release test on Forgejo's dispatches went, as ix reaches no outside
+// system (SES-1020; kb absorbed-systems-during-genesis). The Go package that published to ntfy went too; all of it is
+// in this repository's history.
 //
 // A call that can fail returns a status and fills a struct error, worded as the Go package's
 // error was. What a call fills is the caller's: an event is given back with
@@ -15,7 +15,7 @@
 
 // ---- The dispatch
 
-// How long a dispatch is kept: ntfy's cache, and the Switchyard's archive.
+// How long a dispatch is kept: the Switchyard's archive.
 #define FEED_KEEP_DAYS 30
 
 // Names the dispatch format. Adding an action or subject type keeps v1; changing what a field
@@ -95,25 +95,11 @@ void feed_badge(str action, struct buf *out);
 // Go's Vocabulary: the actions and subject types, for docs and `activity schema`. Appended to out.
 void feed_vocabulary(struct buf *out);
 
-// Go's IsRelease: an activity message is Forgejo announcing a release of the repo named (its name
-// alone, without the owner: the subject is "<repo name> <tag>"). Any release event but a deletion
-// counts; a message that doesn't read as an event doesn't.
-bool feed_is_release(str message, str repo);
-
 // The event as Go's json.Marshal writes it, appended to out: its fields in order, the empty
 // optional ones left out, and <, >, &, U+2028 and U+2029 escaped.
 void feed_event_json(const struct feed_event *e, struct buf *out);
 
 // The most the Switchyard keeps.
 #define FEED_MAX_EVENTS 10000
-
-// One line of ntfy's JSON stream or poll: an "open", a "keepalive", or a "message" with its id and
-// publish time (Unix seconds).
-#define FEED_MESSAGE(X)                                                                                                \
-    X(string, id, "id")                                                                                                \
-    X(i64, time, "time")                                                                                               \
-    X(string, event, "event")                                                                                          \
-    X(string, message, "message")
-DECL_RECORD(feed_message, FEED_MESSAGE);
 
 #endif
