@@ -1,7 +1,7 @@
 // The at.activity/v1 dispatch and its vocabulary (Go's event.go and schema.go).
-#include <psa/crypto.h>
 #include <string.h>
 
+#include "base.h"
 #include "base/utf8.h"
 #include "internal.h"
 #include "platform/core.h"
@@ -9,7 +9,6 @@
 DECL_DESCRIBE(feed_subject, FEED_SUBJECT, .defaulted = true, .null_empty = true);
 DECL_DESCRIBE(feed_event, FEED_EVENT, .defaulted = true, .null_empty = true);
 DECL_DESCRIBE(feed_message, FEED_MESSAGE, .defaulted = true, .null_empty = true);
-DECL_DESCRIBE(feed_pending, FEED_PENDING, .defaulted = true, .null_empty = true);
 
 // By key, as the Go's map is listed and looked up.
 const struct feed_action feed_actions[] = {
@@ -129,109 +128,7 @@ static void clean(struct buf *field) {
     *field = out;
 }
 
-// ---- Go's text
-
-// Go's fmtFrac: v's last prec digits written before b[*w] as a fraction, its trailing zeros (and a
-// fraction of none) left out; v keeps what is left.
-static void put_frac(char *b, size_t *w, uint64_t *v, int prec) {
-    bool print = false;
-    for (int k = 0; k < prec; k++) {
-        uint64_t digit = *v % 10;
-        print = print || digit != 0;
-        if (print) {
-            b[--*w] = (char)('0' + digit);
-        }
-        *v /= 10;
-    }
-    if (print) {
-        b[--*w] = '.';
-    }
-}
-
-// Go's fmtInt: v written before b[*w].
-static void put_int(char *b, size_t *w, uint64_t v) {
-    if (v == 0) {
-        b[--*w] = '0';
-    }
-    for (; v > 0; v /= 10) {
-        b[--*w] = (char)('0' + v % 10);
-    }
-}
-
-void feed_duration_text(int64_t ns, struct buf *out) {
-    // Go's Duration.format: the text is built from its end.
-    char b[32];
-    size_t w = sizeof b;
-    bool neg = ns < 0;
-    uint64_t u = neg ? 0 - (uint64_t)ns : (uint64_t)ns;
-    if (u == 0) {
-        buf_put(out, STR("0s"));
-        return;
-    }
-    b[--w] = 's';
-    if (u < 1'000'000'000) {
-        int prec;
-        if (u < 1'000) {
-            prec = 0;
-            b[--w] = 'n';
-        } else if (u < 1'000'000) {
-            prec = 3;
-            b[--w] = (char)0xB5; // U+00B5, the micro sign
-            b[--w] = (char)0xC2;
-        } else {
-            prec = 6;
-            b[--w] = 'm';
-        }
-        put_frac(b, &w, &u, prec);
-        put_int(b, &w, u);
-    } else {
-        put_frac(b, &w, &u, 9);
-        put_int(b, &w, u % 60);
-        u /= 60;
-        if (u > 0) {
-            b[--w] = 'm';
-            put_int(b, &w, u % 60);
-            u /= 60;
-            if (u > 0) {
-                b[--w] = 'h';
-                put_int(b, &w, u);
-            }
-        }
-    }
-    if (neg) {
-        b[--w] = '-';
-    }
-    buf_put(out, (str){&b[w], sizeof b - w});
-}
-
 // ---- The event
-
-static void copy_text(struct buf *to, const struct buf *from) {
-    buf_init(to, alloc_heap());
-    buf_put(to, buf_str(from));
-}
-
-void feed_event_copy(const struct feed_event *from, struct feed_event *to) {
-    *to = (struct feed_event){
-        .time = from->time,
-        .closed = {from->closed.some, from->closed.value},
-        .revision = from->revision,
-    };
-    copy_text(&to->schema, &from->schema);
-    copy_text(&to->id, &from->id);
-    copy_text(&to->source, &from->source);
-    copy_text(&to->action, &from->action);
-    copy_text(&to->subject.type, &from->subject.type);
-    copy_text(&to->subject.name, &from->subject.name);
-    copy_text(&to->key, &from->key);
-    copy_text(&to->from, &from->from);
-    copy_text(&to->to, &from->to);
-    copy_text(&to->reason, &from->reason);
-    copy_text(&to->actor, &from->actor);
-    copy_text(&to->url, &from->url);
-    copy_text(&to->machine, &from->machine);
-    copy_text(&to->resource, &from->resource);
-}
 
 void feed_event_json(const struct feed_event *e, struct buf *out) {
     struct buf serde;
@@ -241,20 +138,7 @@ void feed_event_json(const struct feed_event *e, struct buf *out) {
     buf_drop(&serde);
 }
 
-// SHA-256 of text, through mbedTLS's PSA API, which netclient readies first.
-static void sha256(str text, uint8_t hash[32]) {
-    struct error err;
-    if (netclient_crypto_start(&err) != status_ok) {
-        fault("feed: %s", err.text);
-    }
-    size_t len = 0;
-    psa_status_t done = psa_hash_compute(PSA_ALG_SHA_256, (const uint8_t *)text.ptr, text.len, hash, 32, &len);
-    if (done != PSA_SUCCESS || len != 32) {
-        fault("feed: psa_hash_compute: %d", (int)done);
-    }
-}
-
-void feed_event_canonical_at_time(struct feed_event *e) {
+static void canonical_at_time(struct feed_event *e) {
     if (e->schema.len == 0) {
         buf_drop(&e->schema);
         buf_init(&e->schema, alloc_heap());
@@ -271,11 +155,10 @@ void feed_event_canonical_at_time(struct feed_event *e) {
         struct buf json;
         buf_init(&json, alloc_heap());
         feed_event_json(e, &json);
-        uint8_t hash[32];
-        sha256(buf_str(&json), hash);
+        struct sha256_digest hash = sha256_str(buf_str(&json));
         buf_drop(&json);
         for (size_t i = 0; i < 16; i++) {
-            buf_format(&e->id, "%02x", hash[i]);
+            buf_format(&e->id, "%02x", hash.bytes[i]);
         }
     }
 }
@@ -284,7 +167,7 @@ void feed_event_canonical(struct feed_event *e) {
     if (e->time == 0) {
         e->time = platform_unix_ns() / 1'000'000'000;
     }
-    feed_event_canonical_at_time(e);
+    canonical_at_time(e);
 }
 
 enum status feed_event_valid(const struct feed_event *e, struct error *why) {
