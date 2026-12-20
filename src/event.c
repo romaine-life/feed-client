@@ -2,6 +2,7 @@
 #include <psa/crypto.h>
 #include <string.h>
 
+#include "base/utf8.h"
 #include "internal.h"
 #include "platform/core.h"
 
@@ -103,29 +104,6 @@ static bool is_control(uint32_t r) {
     return r < 0x20 || (r >= 0x7F && r <= 0x9F);
 }
 
-// Unicode's White_Space, as Rust's char::is_whitespace and Go's unicode.IsSpace.
-static bool is_space(uint32_t r) {
-    switch (r) {
-    case '\t':
-    case '\n':
-    case '\v':
-    case '\f':
-    case '\r':
-    case ' ':
-    case 0x85:
-    case 0xA0:
-    case 0x1680:
-    case 0x2028:
-    case 0x2029:
-    case 0x202F:
-    case 0x205F:
-    case 0x3000:
-        return true;
-    default:
-        return r >= 0x2000 && r <= 0x200A;
-    }
-}
-
 // Go's `clean`: control characters become spaces, and runs of white space one space, none at the
 // ends, so provider text never writes terminal escapes; a byte that isn't UTF-8 becomes U+FFFD, as
 // Go's encoder would write it.
@@ -137,7 +115,7 @@ static void clean(struct buf *field) {
     size_t at = 0;
     while (at < s.len) {
         uint32_t r = gotext_next_rune(s, &at);
-        if (is_control(r) || is_space(r)) {
+        if (is_control(r) || utf8_is_space(r)) {
             gap = out.len > 0;
             continue;
         }
@@ -356,7 +334,7 @@ static void put_trimmed(struct buf *out, str s) {
     size_t start = 0;
     while (start < s.len) {
         size_t at = start;
-        if (!is_space(gotext_next_rune(s, &at))) {
+        if (!utf8_is_space(gotext_next_rune(s, &at))) {
             break;
         }
         start = at;
@@ -370,7 +348,7 @@ static void put_trimmed(struct buf *out, str s) {
         }
         size_t at = from;
         uint32_t r = gotext_next_rune(s, &at);
-        if (at != end || !is_space(r)) {
+        if (at != end || !utf8_is_space(r)) {
             break;
         }
         end = from;

@@ -291,24 +291,6 @@ static str trim_space(str s) {
     return s;
 }
 
-// Up to limit bytes of an answer's body, read and dropped; a failure to read is said in why.
-STATUS static enum status drain(struct netclient_response *r, uint64_t limit, struct netclient_error *why) {
-    char chunk[16384];
-    uint64_t left = limit;
-    while (left > 0) {
-        size_t got = 0;
-        size_t want = left < sizeof chunk ? (size_t)left : sizeof chunk;
-        if (netclient_response_read(r, chunk, want, &got, why) != status_ok) {
-            return status_failed;
-        }
-        if (got == 0) {
-            break;
-        }
-        left -= got;
-    }
-    return status_ok;
-}
-
 // Removes the queue's first event.
 static void drop_first(feed_queue_list *queue) {
     decl_drop(&feed_event_decl, &queue->items[0]);
@@ -404,7 +386,7 @@ STATUS static enum status send(struct netclient_cancel *cancel, const struct fee
             break;
         }
         struct netclient_error read_failed;
-        enum status read = drain(resp, (uint64_t)1024 * 1024, &read_failed);
+        enum status read = netclient_response_discard(resp, (uint64_t)1024 * 1024, &read_failed);
         uint16_t status = netclient_response_status(resp);
         if (status < 200 || status >= 300) {
             error_set(err, "ntfy answered %.*s", FEED_S(netclient_response_status_line(resp)));
