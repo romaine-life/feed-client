@@ -1,10 +1,11 @@
-// The house's at.activity/v1 dispatch, as the Go package (feed) has it: the dispatch, its vocabulary and its rules
+// The house's at.activity/v1 dispatch, as the Go package (feed) had it: the dispatch, its vocabulary and its rules
 // (struct feed_event), and an ntfy stream's line (struct feed_message), for ix/feed's Switchyard. Nothing here
 // reaches ntfy: the outbox's sends and the stream's follower went with feed-client's door, as ix reaches no outside
-// system (SES-1020; kb absorbed-systems-during-genesis). The Go package beside it is for programs outside ix.
+// system (SES-1020; kb absorbed-systems-during-genesis). The Go package that published to ntfy went too; it is in
+// this repository's history.
 //
 // A call that can fail returns a status and fills a struct error, worded as the Go package's
-// error is. What a call fills is the caller's: an event is given back with
+// error was. What a call fills is the caller's: an event is given back with
 // decl_drop(&feed_event_decl, &e), a struct buf with buf_drop.
 #ifndef FEED_H
 #define FEED_H
