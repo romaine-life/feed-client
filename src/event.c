@@ -211,33 +211,6 @@ static str noun(const struct feed_event *e) {
     return t == nullptr ? STR("") : str_from(t->noun);
 }
 
-// Go's strings.TrimSpace, appended to out.
-static void put_trimmed(struct buf *out, str s) {
-    size_t start = 0;
-    while (start < s.len) {
-        size_t at = start;
-        if (!utf8_is_space(gotext_next_rune(s, &at))) {
-            break;
-        }
-        start = at;
-    }
-    size_t end = s.len;
-    while (end > start) {
-        // The rune that ends at end: back over its continuation bytes.
-        size_t from = end - 1;
-        while (from > start && end - from < 4 && ((unsigned char)s.ptr[from] & 0xC0) == 0x80) {
-            from--;
-        }
-        size_t at = from;
-        uint32_t r = gotext_next_rune(s, &at);
-        if (at != end || !utf8_is_space(r)) {
-            break;
-        }
-        end = from;
-    }
-    buf_put(out, str_slice(s, start, end - start));
-}
-
 void feed_event_subject_text(const struct feed_event *e, struct buf *out) {
     struct buf first, second;
     buf_init(&first, alloc_heap());
@@ -245,13 +218,13 @@ void feed_event_subject_text(const struct feed_event *e, struct buf *out) {
     buf_put(&first, noun(e));
     buf_put_byte(&first, ' ');
     buf_put(&first, buf_str(&e->key));
-    put_trimmed(&second, buf_str(&first));
+    buf_put(&second, utf8_trim_space(buf_str(&first)));
     if (e->key.len > 0) {
         buf_put_byte(&second, ':');
     }
     buf_put_byte(&second, ' ');
     buf_put(&second, buf_str(&e->subject.name));
-    put_trimmed(out, buf_str(&second));
+    buf_put(out, utf8_trim_space(buf_str(&second)));
     buf_drop(&first);
     buf_drop(&second);
 }
